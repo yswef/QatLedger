@@ -5,7 +5,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import ye.qatledger.core.time.DateUtils
 import ye.qatledger.data.local.QatDatabase
+import ye.qatledger.data.local.dao.WalletBalanceRow
 import ye.qatledger.data.local.entity.DailyClosureEntity
+import ye.qatledger.data.local.entity.DrawEntity
+import ye.qatledger.data.local.entity.ExpenseEntity
+import ye.qatledger.data.local.entity.PartnerEntity
+import ye.qatledger.data.local.entity.PaymentMethodEntity
+import ye.qatledger.data.local.entity.PurchaseEntity
+import ye.qatledger.data.local.entity.SaleEntity
+import ye.qatledger.data.local.entity.WalletEntity
 import ye.qatledger.domain.model.DebtDirection
 import ye.qatledger.domain.model.DrawStatus
 import ye.qatledger.domain.model.PaymentKind
@@ -32,6 +40,7 @@ data class DashboardState(
     val last7Days: List<DayBar> = emptyList(),
     val partnerShares: List<PartnerShare> = emptyList()
 ) {
+    /** صافي تقديري قبل الاحتياط والتوزيع — يُستبدل بالرقم النهائي عند الإقفال */
     val netToday: Long get() = salesTotal - purchasesTotal - expensesTotal
     val liquidity: Long get() = cashBalance + walletsTotal
     val reserveGap: Long get() = (reserveTarget - reserveBalance).coerceAtLeast(0)
@@ -43,11 +52,14 @@ data class PartnerShare(val name: String, val amount: Long, val color: String?)
 
 /**
  * مستودع الرئيسية: يجمع المبيعات/المشتريات/المصاريف/المحافظ/السحوبات/الديون/الاحتياط
- * في تدفق واحد. لا حساب مالي معقّد هنا — التوزيع الدقيق في domain/calc عند الإقفال.
+ * في تدفق واحد. لا يوجد أي حساب مالي معقّد هنا — التوزيع الدقيق في domain/calc عند الإقفال.
  */
-class DashboardRepository(private val db: QatDatabase, private val settingsRepo: SettingsRepository) {
+class DashboardRepository(
+    private val db: QatDatabase,
+    private val settingsRepo: SettingsRepository
+) {
 
-    /** تدفق واحد يجمع كل الجداول المطلوبة؛ Flow<Any?> لأن الأنواع مختلفة */
+    /** تدفق واحد يجمع كل الجداول المطلوبة؛ الأنواع مختلفة لذا Flow<Any?> */
     private fun observeRaw(today: Long): Flow<List<Any?>> {
         val flows: List<Flow<Any?>> = listOf(
             db.saleDao().observeByDate(today),
@@ -68,81 +80,79 @@ class DashboardRepository(private val db: QatDatabase, private val settingsRepo:
     }
 
     fun observe(today: Long = DateUtils.today()): Flow<DashboardState> =
-        observeRaw(today).map { values ->
-            @Suppress("UNCHECKED_CAST")
-            val sales = values[0] as List<ye.qatledger.data.local.entity.SaleEntity>
-            val purchases = values[1] as List<ye.qatledger.data.local.entity.PurchaseEntity>
-            val expenses = values[2] as List<ye.qatledger.data.local.entity.ExpenseEntity>
-            val walletRows = values[3] as List<ye.qatledger.data.local.entity.WalletEntity>
-            val balances = values[4] as List<ye.qatledger.data.local.dao.WalletBalanceRow>
-            val methods = values[5] as List<ye.qatledger.data.local.entity.PaymentMethodEntity>
-            val pendingDraws = values[6] as List<ye.qatledger.data.local.entity.DrawEntity>
-            val receivables = values[7] as Long
-            val payables = values[8] as Long
-            val closure = values[9] as DailyClosureEntity?
-            val weekClosures = values[10] as List<DailyClosureEntity>
-            val settings = values[11] as AppSettings
-            val partners = values[12] as List<ye.qatledger.data.local.entity.PartnerEntity>
+        observeRaw(today).map { values -> build(values, today) }
 
-            val kindByMethod = methods.associate { it.id to it.kind }
-            val walletById = walletRows.associateBy { it.id }
+    @Suppress("UNCHECKED_CAST")
+    private fun build(values: List<Any?>, today: Long): DashboardState {
+        val sales = values[0] as List<SaleEntity>
+        val purchases = values[1] as List<PurchaseEntity>
+        val expenses = values[2] as List<ExpenseEntity>
+        val walletRows = values[3] as List<WalletEntity>
+        val balances = values[4] as List<WalletBalanceRow>
+        val methods = values[5] as List<PaymentMethodEntity>
+        val pendingDraws = values[6] as List<DrawEntity>
+        val receivables = values[7] as Long
+        val payables = values[8] as Long
+        val closure = values[9] as DailyClosureEntity?
+        val weekClosures = values[10] as List<DailyClosureEntity>
+        val settings = values[11] as AppSettings
+        val partners = values[12] as List<PartnerEntity>
 
-            var cash = 0L
-            var walletSum = 0L
-            balances.forEach { row ->
-                val wallet = walletById[row.walletId] ?: return@forEach
+        val kindByMethod = methods.associate { it.id to it.kind }
+        val walletById = walletRows.associateBy { it.id }
+
+        // أرصدة المحافظ: حركات الدفتر + الرصيد الافتتاحي لكل محفظة
+        var cash = 0L
+        var walletSum = 0L
+        balances.forEach { row ->
+            val wallet = walletById[row.walletId]
+            if (wallet != null) {
                 val total = row.balance + wallet.openingBalance
-                val kind = kindByMethod[wallet.paymentMethodId]
-                if (kind == PaymentKind.CASH) cash += total else walletSum += total
+                if (kindByMethod[wallet.paymentMethodId] == PaymentKind.CASH) cash += total else walletSum += total
             }
+        }
 
-            val salesTotal = sales.sumOf { it.amount }
-            val purchasesTotal = purchases.sumOf { it.totalAmount }
-            val qalagi = purchases.sumOf { it.qalagiTotal }
-            val expensesTotal = expenses.filter { !it.paidFromReserve }.sumOf { it.amount }
-            val pendingTotal = pendingDraws.sumOf { it.amount }
+        val salesTotal = sales.sumOf { it.amount }
+        val purchasesTotal = purchases.sumOf { it.totalAmount }
+        val qalagi = purchases.sumOf { it.qalagiTotal }
+        val expensesTotal = expenses.filter { !it.paidFromReserve }.sumOf { it.amount }
+        val pendingTotal = pendingDraws.sumOf { it.amount }
 
-            val weekStart = today - 6
-            val byDay = (weekStart..today).map { day ->
-                val c = weekClosures.firstOrNull { it.closeDate == day }
-                DayBar(
-                    day = day,
-                    label = DateUtils.weekdayShort(day),
-                    sales = c?.let { closureSalesTotal(it) } ?: if (day == today) salesTotal else 0,
-                    profit = c?.netProfit ?: 0
-                )
-            }
-
-            val perPartner = (closure?.perPartnerShare ?: 0L)
-            val shares = partners.map {
-                PartnerShare(it.shortName, perPartner, it.avatarColor)
-            }
-
-            DashboardState(
-                today = today,
-                salesTotal = salesTotal,
-                purchasesTotal = purchasesTotal,
-                qalagiQty = qalagi,
-                expensesTotal = expensesTotal,
-                cashBalance = cash,
-                walletsTotal = walletSum,
-                pendingDrawsCount = pendingDraws.count { it.status == DrawStatus.PENDING_SIGNATURE },
-                pendingDrawsTotal = pendingTotal,
-                receivables = receivables,
-                payables = payables,
-                reserveBalance = settings.reserveBalance,
-                reserveTarget = settings.reserveTarget,
-                sarRate = settings.sarRate,
-                usdRate = settings.usdRate,
-                isClosed = closure != null,
-                closure = closure,
-                last7Days = byDay,
-                partnerShares = shares
+        val weekStart = today - 6
+        val byDay = (weekStart..today).map { day ->
+            val c = weekClosures.firstOrNull { it.closeDate == day }
+            DayBar(
+                day = day,
+                label = DateUtils.weekdayShort(day),
+                sales = c?.let { it.cashSalesTotal + it.walletSalesTotal + it.creditSalesTotal }
+                    ?: if (day == today) salesTotal else 0L,
+                profit = c?.netProfit ?: 0L
             )
         }
-    }
 
-    /** إجمالي مبيعات اليوم من لقطة الإقفال (نقد + محافظ + آجل) */
-    private fun closureSalesTotal(c: DailyClosureEntity): Long =
-        c.cashSalesTotal + c.walletSalesTotal + c.creditSalesTotal
+        val perPartner = closure?.perPartnerShare ?: 0L
+        val shares = partners.map { PartnerShare(it.shortName, perPartner, it.avatarColor) }
+
+        return DashboardState(
+            today = today,
+            salesTotal = salesTotal,
+            purchasesTotal = purchasesTotal,
+            qalagiQty = qalagi,
+            expensesTotal = expensesTotal,
+            cashBalance = cash,
+            walletsTotal = walletSum,
+            pendingDrawsCount = pendingDraws.count { it.status == DrawStatus.PENDING_SIGNATURE },
+            pendingDrawsTotal = pendingTotal,
+            receivables = receivables,
+            payables = payables,
+            reserveBalance = settings.reserveBalance,
+            reserveTarget = settings.reserveTarget,
+            sarRate = settings.sarRate,
+            usdRate = settings.usdRate,
+            isClosed = closure != null,
+            closure = closure,
+            last7Days = byDay,
+            partnerShares = shares
+        )
+    }
 }
