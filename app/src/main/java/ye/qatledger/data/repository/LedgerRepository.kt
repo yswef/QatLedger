@@ -183,7 +183,7 @@ class LedgerRepository(private val db: QatDatabase) {
     fun observeSales(date: Long): Flow<List<SaleEntity>> = db.saleDao().observeByDate(date)
 
     fun observeSalesTotal(date: Long): Flow<Long> =
-        combine(db.saleDao().observeByDate(date)) { list -> list.sumOf { it.amount } }
+        db.saleDao().observeByDate(date).map { sales -> sales.sumOf { it.amount } }
 
     // ── المرفقات ──────────────────────────────────────────────
     suspend fun attach(owner: ye.qatledger.domain.model.AttachOwner, ownerId: Long, path: String, mime: String?, size: Long): Long =

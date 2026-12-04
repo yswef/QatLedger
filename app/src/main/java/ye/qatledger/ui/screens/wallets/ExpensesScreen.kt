@@ -1,5 +1,6 @@
 package ye.qatledger.ui.screens.wallets
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -74,7 +75,7 @@ fun ExpensesScreen(container: AppContainer, onBack: () -> Unit) {
             rows.forEach { row ->
                 LedgerRow(
                     title = row.categoryName,
-                    subtitle = "${row.description ?: "بدون وصف"} · ${row.methodName}",
+                    subtitle = "${row.expense.description ?: "بدون وصف"} · ${row.methodName}",
                     value = Money.format(row.expense.amount),
                     valueColor = Color(0xFFD93036),
                     trailing = {
@@ -95,5 +96,4 @@ fun ExpensesScreen(container: AppContainer, onBack: () -> Unit) {
 
 /** قابلية النقر على نص صغير (إلغاء) */
 @Composable
-private fun Modifier.clickableText(onClick: () -> Unit): Modifier =
-    this.then(androidx.compose.foundation.clickable(onClick = onClick))
+private fun Modifier.clickableText(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)

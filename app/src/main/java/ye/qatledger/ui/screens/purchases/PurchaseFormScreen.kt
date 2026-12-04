@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import ye.qatledger.core.di.AppContainer
 import ye.qatledger.core.money.Money
+import ye.qatledger.core.time.DateUtils
 import ye.qatledger.domain.usecase.PurchaseLineInput
 import ye.qatledger.ui.components.*
 import ye.qatledger.ui.theme.LocalThemeTokens
@@ -59,7 +60,7 @@ fun PurchaseFormScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
     ) {
-        SubScreenHeader("فاتورة شراء قات", "الإجمالي يُحسب تلقائياً — ${DateUtils.todayLabel()}", onBack = onDone)
+        SubScreenHeader("فاتورة شراء قات", DateUtils.arabicFull(DateUtils.today()), onBack = onDone)
         Column(Modifier.padding(14.dp)) {
 
             if (suppliers.isEmpty()) {
@@ -155,6 +156,3 @@ fun PurchaseFormScreen(
         }
     }
 }
-
-/** تاريخ اليوم بصيغة قصيرة للعرض في الترويسة */
-private fun DateUtils.todayLabel(): String = arabicFull(today())
