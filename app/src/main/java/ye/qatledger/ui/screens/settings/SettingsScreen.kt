@@ -59,6 +59,7 @@ fun SettingsScreen(
     var showReminder by remember { mutableStateOf(false) }
     var showReserve by remember { mutableStateOf(false) }
     var showDemo by remember { mutableStateOf(false) }
+    var showCompany by remember { mutableStateOf(false) }
     if (showAudit) {
         AuditLogScreen(container, onBack = { showAudit = false })
         return
@@ -85,6 +86,10 @@ fun SettingsScreen(
     }
     if (showRates) {
         RatesScreen(container, onBack = { showRates = false })
+        return
+    }
+    if (showCompany) {
+        CompanyEditScreen(container, onBack = { showCompany = false })
         return
     }
     if (showDemo) {
@@ -183,8 +188,16 @@ fun SettingsScreen(
         )
 
         SectionHeader("الشركة")
-        SettingsRow(icon = "🏢", title = "اسم الشركة", value = null, subtitle = settings.companyName)
-        SettingsRow(icon = "📍", title = "مدينة الاعتماد", value = settings.city, subtitle = "موضع توقيع العقد")
+        SettingsRow(
+            icon = "🏢", title = "اسم الشركة", value = null,
+            subtitle = settings.companyName,
+            onClick = { showCompany = true }
+        )
+        SettingsRow(
+            icon = "📍", title = "مدينة الاعتماد", value = settings.city,
+            subtitle = "موضع توقيع العقد — اضغط للتعديل",
+            onClick = { showCompany = true }
+        )
 
         Spacer(Modifier.height(16.dp))
         CardNote(
