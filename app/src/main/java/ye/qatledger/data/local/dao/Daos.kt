@@ -25,6 +25,9 @@ interface SettingsDao {
 // ── 2) الشركاء ────────────────────────────────────────────────
 @Dao
 interface PartnerDao {
+    @Query("SELECT * FROM partners WHERE voidedAt IS NULL ORDER BY id")
+    suspend fun observeAllSnapshot(): List<PartnerEntity>
+
     @Query("SELECT * FROM partners ORDER BY CASE WHEN role='PARTNER' THEN 0 ELSE 1 END, id")
     fun observeAll(): Flow<List<PartnerEntity>>
 
@@ -66,6 +69,9 @@ interface ExchangeRateDao {
 // ── 4) طرق الدفع والمحافظ ─────────────────────────────────────
 @Dao
 interface PaymentDao {
+    @Query("SELECT * FROM payment_methods WHERE isActive = 1 ORDER BY sortOrder, id")
+    suspend fun observeMethodsSnapshot(): List<PaymentMethodEntity>
+
     @Query("SELECT * FROM payment_methods WHERE isActive = 1 ORDER BY sortOrder, id")
     fun observeMethods(): Flow<List<PaymentMethodEntity>>
 

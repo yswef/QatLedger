@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import ye.qatledger.core.di.AppContainer
 import ye.qatledger.core.money.Money
 import ye.qatledger.data.repository.AppSettings
@@ -52,6 +54,7 @@ fun SettingsScreen(
     var showPeriod by remember { mutableStateOf(false) }
     var showReminder by remember { mutableStateOf(false) }
     var showReserve by remember { mutableStateOf(false) }
+    var showDemo by remember { mutableStateOf(false) }
     if (showAudit) {
         AuditLogScreen(container, onBack = { showAudit = false })
         return
@@ -78,6 +81,10 @@ fun SettingsScreen(
     }
     if (showRates) {
         RatesScreen(container, onBack = { showRates = false })
+        return
+    }
+    if (showDemo) {
+        DemoDataDialog(container, onDismiss = { showDemo = false })
         return
     }
     if (showExpenses) {
@@ -163,6 +170,14 @@ fun SettingsScreen(
             onClick = { showReminder = true }
         )
 
+        SectionHeader("بيانات")
+        SettingsRow(
+            icon = "🧪", title = "زرع بيانات تجريبية",
+            value = "اختياري",
+            subtitle = "6 أيام شراء/بيع/مصروف + رأس مال + ديون — لتجربة الشاشات (تُوسم كلها «بيانات تجريبية»)",
+            onClick = { showDemo = true }
+        )
+
         SectionHeader("الشركة")
         SettingsRow(icon = "🏢", title = "اسم الشركة", value = null, subtitle = settings.companyName)
         SettingsRow(icon = "📍", title = "مدينة الاعتماد", value = settings.city, subtitle = "موضع توقيع العقد")
@@ -178,6 +193,42 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** حوار زرع/التحقق من البيانات التجريبية — لا يمسّ بيانات حقيقية */
+@Composable
+private fun DemoDataDialog(container: AppContainer, onDismiss: () -> Unit) {
+    val t = LocalThemeTokens.current
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radius))
+                .background(t.surfaceSolid).padding(16.dp)
+        ) {
+            Text("بيانات تجريبية", style = MaterialTheme.typography.titleMedium, color = t.text, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "تُضاف 6 أيام من المشتريات والمبيعات والمصاريف، رأس مال لكل شريك، دينان، وسحب معلّق — " +
+                    "كلها موسومة «بيانات تجريبية». استخدمها للتجربة فقط، ثم ابدأ دفترك الحقيقي.",
+                style = MaterialTheme.typography.bodySmall, color = t.muted
+            )
+            message?.let { Spacer(Modifier.height(8.dp)); NoteBox(it, Color(0xFF2E9E63)) }
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(if (busy) "جارٍ…" else "زرع البيانات", Modifier.fillMaxWidth(), enabled = !busy) {
+                busy = true
+                scope.launch {
+                    runCatching { ye.qatledger.data.local.seed.DemoData.seed(container.database) }
+                        .onSuccess { message = "تم — راجع الرئيسية والتقارير" }
+                        .onFailure { message = "تعذّر الزرع: ${it.message}" }
+                    busy = false
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            SecondaryButton("إغلاق", Modifier.fillMaxWidth(), onClick = onDismiss)
+        }
     }
 }
 
