@@ -49,11 +49,30 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
 
-      - name: Unit tests (domain calculations)
-        run: gradle --no-daemon testDebugUnitTest --stacktrace
-
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug --stacktrace
+      # نُبني ونُختبر في خطوة واحدة، وننشر أخطاء المترجم في ملخّص التشغيل
+      # (ملخّص التشغيل مقروء عبر واجهة GitHub حتى لو تعذّر تنزيل السجل الكامل)
+      - name: Compile, test & build
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon --console=plain testDebugUnitTest assembleDebug --stacktrace > /tmp/build.log 2>&1
+          RC=$?
+          if [ $RC -ne 0 ]; then
+            {
+              echo "## أخطاء البناء"
+              echo '```'
+              grep -E "^(e:|w: .*error)|error:|FAILED|Caused by|What went wrong" /tmp/build.log | head -150
+              echo '```'
+              echo "## آخر 40 سطراً"
+              echo '```'
+              tail -40 /tmp/build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -60 /tmp/build.log
+          else
+            tail -25 /tmp/build.log
+          fi
+          exit $RC
 
       - name: Upload APK artifact
         if: always()
