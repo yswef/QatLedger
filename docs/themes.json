@@ -1,0 +1,126 @@
+{
+ "نيون سايبر": {
+  "navigation": "top",
+  "tokens": {
+   "--bg": "#07071a",
+   "--t": "#e8f0ff",
+   "--m": "#8a93c4",
+   "--s": "#0e0e2a",
+   "--b": "#22d3ee66",
+   "--c": "#22d3ee",
+   "--c2": "#d946ef",
+   "--sh": "0 0 14px #22d3ee33",
+   "--rad": "12px",
+   "--bt": "#07071a",
+   "--ff": "ui-monospace,Menlo,monospace"
+  }
+ },
+ "زجاج أورورا": {
+  "navigation": "dock",
+  "tokens": {
+   "--bg": "linear-gradient(135deg,#312e81,#7e22ce 50%,#db2777)",
+   "--t": "#fff",
+   "--m": "#ffffffb8",
+   "--s": "#ffffff22",
+   "--b": "#ffffff44",
+   "--c": "#818cf8",
+   "--c2": "#f472b6",
+   "--sh": "0 8px 30px #0003",
+   "--rad": "22px",
+   "--bl": "18px",
+   "--nav": "#ffffff2a"
+  }
+ },
+ "زجاج محيط فاتح": {
+  "navigation": "bottom",
+  "tokens": {
+   "--bg": "linear-gradient(160deg,#bae6fd,#e0e7ff 55%,#fbcfe8)",
+   "--t": "#0f2a4a",
+   "--m": "#4b6584",
+   "--s": "#ffffff88",
+   "--b": "#fff",
+   "--c": "#0284c7",
+   "--c2": "#6366f1",
+   "--sh": "0 6px 24px #0284c733",
+   "--rad": "20px",
+   "--bl": "14px",
+   "--nav": "#ffffffcc"
+  }
+ },
+ "مودرن مينيمال": {
+  "navigation": "side",
+  "tokens": {
+   "--bg": "#fafafa",
+   "--t": "#111",
+   "--m": "#777",
+   "--s": "#fff",
+   "--b": "#eaeaea",
+   "--c": "#111",
+   "--c2": "#444",
+   "--sh": "none",
+   "--rad": "10px"
+  }
+ },
+ "نيومورفيزم": {
+  "navigation": "rail",
+  "tokens": {
+   "--bg": "#e0e5ec",
+   "--t": "#44476a",
+   "--m": "#8a8fa8",
+   "--s": "#e0e5ec",
+   "--b": "transparent",
+   "--c": "#6366f1",
+   "--c2": "#818cf8",
+   "--sh": "6px 6px 12px #a3b1c6,-6px -6px 12px #fff",
+   "--rad": "18px"
+  }
+ },
+ "غروب دافئ": {
+  "navigation": "bottom",
+  "tokens": {
+   "--bg": "linear-gradient(180deg,#fff1e6,#ffd6c0)",
+   "--t": "#4a1d12",
+   "--m": "#9a5a48",
+   "--s": "#ffffffcc",
+   "--b": "#fff",
+   "--c": "#f97316",
+   "--c2": "#db2777",
+   "--sh": "0 6px 20px #f9731633",
+   "--rad": "24px",
+   "--nav": "#fff"
+  }
+ },
+ "ذهبي فاخر": {
+  "navigation": "top",
+  "tokens": {
+   "--bg": "#0c0c0c",
+   "--t": "#f5e6c4",
+   "--m": "#a89870",
+   "--s": "#161616",
+   "--b": "#c9a22755",
+   "--c": "#c9a227",
+   "--c2": "#f5d77a",
+   "--bt": "#0c0c0c",
+   "--sh": "none",
+   "--rad": "4px",
+   "--ff": "Georgia,serif",
+   "--nav": "#111"
+  }
+ },
+ "بنفسجي عصري": {
+  "navigation": "dock",
+  "tokens": {
+   "--bg": "#0f0a1f",
+   "--t": "#f3e8ff",
+   "--m": "#a78bfa",
+   "--s": "#1a1333",
+   "--b": "#2e2457",
+   "--c": "#8b5cf6",
+   "--c2": "#ec4899",
+   "--sh": "0 10px 30px #8b5cf633",
+   "--rad": "20px",
+   "--nav": "#1a1333dd",
+   "--bl": "12px"
+  }
+ }
+}
