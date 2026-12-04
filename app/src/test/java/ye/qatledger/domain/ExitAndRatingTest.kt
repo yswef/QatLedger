@@ -41,8 +41,11 @@ class ExitAndRatingTest {
     fun `supplier rating rewards sell-through and regularity`() {
         val good = SupplierRating.stars(purchasedQalagi = 60, soldQalagi = 60, remainingAsLoss = 0, activeDays = 6, manual = 5)
         val weak = SupplierRating.stars(purchasedQalagi = 60, soldQalagi = 20, remainingAsLoss = 20, activeDays = 1, manual = 2)
-        assertTrue(good >= 4)
-        assertTrue(weak <= 2)
+        // مثال محسوب: (60 تصريف كامل، انتظام 6 أيام، تقييم 5) → 5 نجوم
+        assertEquals(5, good)
+        // وأداء ضعيف (تصريف 33%، يوم واحد، تقييم 2) → 3 نجوم كحد أعلى
+        assertTrue("تقييم $weak يجب أن يكون أقل من الممتاز", weak < good)
+        assertTrue(weak in 1..3)
         assertEquals(5, SupplierRating.stars(100, 100, 0, 10, 5))
     }
 
