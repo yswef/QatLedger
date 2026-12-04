@@ -55,14 +55,36 @@ jobs:
           import re, sys
           log = open(sys.argv[1], encoding='utf-8', errors='replace').read()
           out = []
-          for path, line, col, msg in re.findall(r'^e: (?:file://)?(\S+?):(\d+):(\d+) (.+)$', log, re.M)[:45]:
+
+          # 1) أخطاء Kotlin
+          for path, line, col, msg in re.findall(r'^e: (?:file://)?(\S+?):(\d+):(\d+) (.+)$', log, re.M)[:40]:
               short = path.rsplit('QatLedger/', 1)[-1]
-              clean = ' '.join(msg.replace('%', '%25').split())[:350]
+              clean = ' '.join(msg.replace('%', '%25').split())[:300]
               out.append(f"::error file={short},line={line},col={col},title=Kotlin::{clean}")
-          wrong = re.search(r'\* What went wrong:\n(.+?)(?:\n\* Try:|\n\* Get more help|\Z)', log, re.S)
-          if wrong:
-              first = ' '.join(wrong.group(1).split())[:350].replace('%', '%25')
-              out.append(f"::error title=Gradle::{first}")
+
+          # 2) أخطاء javac / KSP / عامة
+          for m in re.finditer(r'([^\s:]+\\.(?:java|kt)):(\\d+): error: (.+)', log)[:0] if False else []:
+              pass
+          for path, line, msg in re.findall(r'([^\s:]+\.(?:java|kt)):(\d+): error: (.+)', log)[:20]:
+              short = path.rsplit('QatLedger/', 1)[-1]
+              clean = ' '.join(msg.replace('%', '%25').split())[:300]
+              out.append(f"::error file={short},line={line},title=javac::{clean}")
+
+          # 3) ذيل السجل مقسّماً إلى لوحات (يضمن ظهور سبب الفشل الحقيقي)
+          tail = log[-9000:]
+          chunk, size = [], 0
+          for line in tail.splitlines():
+              if not line.strip():
+                  continue
+              chunk.append(line.strip())
+              size += len(line)
+              if size > 750:
+                  text = ' '.join(chunk)[:900].replace('%', '%25')
+                  out.append(f"::error title=log-tail::{text}")
+                  chunk, size = [], 0
+          if chunk:
+              out.append("::error title=log-tail::" + ' '.join(chunk)[:900].replace('%', '%25'))
+
           print('\n'.join(out))
           PY
 
