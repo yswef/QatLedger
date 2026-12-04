@@ -129,10 +129,12 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
         }
     }
 
-    if (showDonate) DonateDialog(container, card, onDismiss = { showDonate = false })
-    if (showCapital) AddCapitalDialog(container, card, onDismiss = { showCapital = false })
-    if (showDraw) {
-        QuickDrawDialog(container, card, onDismiss = { showDraw = false })
+    // نستخدم متغيراً غير قابل للعدم بعد التحقق أعلاه
+    val safeCard = card
+    if (safeCard != null) {
+        if (showDonate) DonateDialog(container, safeCard, onDismiss = { showDonate = false })
+        if (showCapital) AddCapitalDialog(container, safeCard, onDismiss = { showCapital = false })
+        if (showDraw) QuickDrawDialog(container, safeCard, onDismiss = { showDraw = false })
     }
 }
 
