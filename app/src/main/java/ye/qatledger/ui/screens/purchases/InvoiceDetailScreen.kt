@@ -8,6 +8,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +23,7 @@ import ye.qatledger.core.di.AppContainer
 import ye.qatledger.core.money.Money
 import ye.qatledger.core.time.DateUtils
 import ye.qatledger.ui.components.*
+import ye.qatledger.ui.screens.draws.AttachmentsScreen
 import ye.qatledger.ui.theme.LocalThemeTokens
 
 /**
@@ -35,6 +39,17 @@ fun InvoiceDetailScreen(container: AppContainer, id: Long, onBack: () -> Unit) {
     val lines by container.ledger.observePurchaseLines(id).collectAsStateWithLifecycle(initialValue = emptyList())
 
     val purchase = row?.purchase
+    var showDocs by remember { mutableStateOf(false) }
+    if (showDocs && purchase != null) {
+        AttachmentsScreen(
+            container = container,
+            ownerId = purchase.id,
+            onBack = { showDocs = false },
+            owner = ye.qatledger.domain.model.AttachOwner.PURCHASE,
+            title = "مستندات الفاتورة ${purchase.invoiceNo}"
+        )
+        return
+    }
 
     Column(
         Modifier
@@ -57,6 +72,9 @@ fun InvoiceDetailScreen(container: AppContainer, id: Long, onBack: () -> Unit) {
                 StatCard("الإجمالي", Money.compact(purchase.totalAmount), modifier = Modifier.weight(1f))
                 StatCard("عدد العلاقي", "${purchase.qalagiTotal}", modifier = Modifier.weight(1f), accent = t.secondary)
             }
+
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton("📎 مستندات الفاتورة (صورة / إيصال)", Modifier.fillMaxWidth()) { showDocs = true }
 
             SectionHeader("بنود الفاتورة")
             lines.forEach { line ->

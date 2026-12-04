@@ -26,22 +26,28 @@ import java.io.File
  * كل مستند يُحفظ في مساحة التطبيق ويُربط بالعملية — لا يُرفع لأي مكان.
  */
 @Composable
-fun AttachmentsScreen(container: AppContainer, ownerId: Long, onBack: () -> Unit) {
+fun AttachmentsScreen(
+    container: AppContainer,
+    ownerId: Long,
+    onBack: () -> Unit,
+    owner: AttachOwner = AttachOwner.DRAW,
+    title: String = "مستندات السحب #$ownerId"
+) {
     val t = LocalThemeTokens.current
     val scope = rememberCoroutineScope()
     val existing by container.database.attachmentDao()
-        .observeByOwner(AttachOwner.DRAW, ownerId)
+        .observeByOwner(owner, ownerId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var items by remember { mutableStateOf<List<AttachmentEntity>>(emptyList()) }
     LaunchedEffect(existing) { items = existing }
     val pick = rememberDocPicker { file ->
         scope.launch {
-            container.saveAttachment(AttachOwner.DRAW, ownerId, file)
+            container.saveAttachment(owner, ownerId, file)
         }
     }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        SubScreenHeader("مستندات السحب #$ownerId", "صور محفوظة على الجهاز فقط", onBack)
+        SubScreenHeader(title, "صور محفوظة على الجهاز فقط", onBack)
         Column(Modifier.padding(14.dp)) {
             if (items.isEmpty()) EmptyState("لا مستندات", "أضف صورة الإيصال أو التحويل")
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -473,6 +473,45 @@ class OperationsUseCases(
     }
 
     // ────────────────────────────────────────────────────────────
+    // 6ج) خيانة الأمانة (A10): مصادرة الأرباح المتراكمة غير المستحقة
+    //     وتوزيعها بالتساوي على باقي الشركاء. لا تمسّ رأس المال.
+    // ────────────────────────────────────────────────────────────
+    suspend fun applyBetrayalPenalty(partnerId: Long, reason: String): Long = db.withTransaction {
+        val now = System.currentTimeMillis()
+        val today = DateUtils.today()
+        // الأرباح المتراكمة غير المستحقة = أرصدة PROFIT_SHARE ناقص ما سُحب منه سابقاً
+        val profit = db.equityDao().sumProfitByPartner(partnerId).coerceAtLeast(0)
+        if (profit <= 0) return@withTransaction 0L
+        val others = db.partnerDao().allPartnersOnce().filter { it.role == PartnerRole.PARTNER && it.id != partnerId }
+        if (others.isEmpty()) return@withTransaction 0L
+
+        db.equityDao().insert(
+            EquityEntryEntity(
+                partnerId = partnerId, entryType = EquityEntryType.PENALTY, amountSigned = -profit,
+                refType = "penalty", refId = null, entryDate = today,
+                note = "مصادرة أرباح متراكمة — $reason", createdAt = now
+            )
+        )
+        val share = profit / others.size
+        val remainder = profit - share * others.size
+        others.forEachIndexed { index, p ->
+            val amount = share + if (index == 0) remainder else 0
+            db.equityDao().insert(
+                EquityEntryEntity(
+                    partnerId = p.id, entryType = EquityEntryType.PENALTY, amountSigned = amount,
+                    refType = "penalty", refId = partnerId, entryDate = today,
+                    note = "نصيب من مصادرة أرباح شريك — $reason", createdAt = now
+                )
+            )
+        }
+        audit.log(
+            entity = "partner", entityId = partnerId, action = AuditAction.UPDATE,
+            after = "مصادرة أرباح متراكمة $profit ر.ي وتوزيعها على ${others.size} شركاء — السبب: $reason"
+        )
+        profit
+    }
+
+    // ────────────────────────────────────────────────────────────
     // 7) تسديد دين (لنا أو علينا) + حركة محفظة
     // ────────────────────────────────────────────────────────────
     suspend fun payDebt(debtId: Long, amount: Long, paymentMethodId: Long, date: Long = DateUtils.today()): Boolean =

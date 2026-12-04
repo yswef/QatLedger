@@ -54,3 +54,29 @@ class VestingTest {
         assertEquals(7_500, r.available)
     }
 }
+
+class CrisisAndExitTest {
+    @org.junit.Test
+    fun `crisis suggested when liquidity below liabilities`() {
+        val outcome = ye.qatledger.domain.calc.CrisisEvaluator.evaluate(
+            ye.qatledger.domain.calc.CrisisEvaluator.Indicators(
+                liquidity = 40_000, liabilities = 60_000,
+                consecutiveLossDays = 0, reserveBalance = 10_000, reserveTarget = 20_000
+            )
+        )
+        org.junit.Assert.assertTrue(outcome.suggestedCrisis)
+        org.junit.Assert.assertTrue(outcome.reasons.any { it.contains("السيولة") })
+    }
+
+    @org.junit.Test
+    fun `exit blocked in crisis even with liquidity`() {
+        val r = ye.qatledger.domain.calc.ExitSettlement.evaluate(
+            ye.qatledger.domain.calc.ExitSettlement.Input(
+                partnerCapital = 100_000, partnerProfit = 20_000,
+                crisisMode = true, liquidity = 500_000, liabilities = 0
+            )
+        )
+        org.junit.Assert.assertEquals(50_000L, r.entitlement)
+        org.junit.Assert.assertFalse(r.canPay)
+    }
+}

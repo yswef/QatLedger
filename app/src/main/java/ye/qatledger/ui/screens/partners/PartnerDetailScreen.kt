@@ -46,6 +46,7 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
     var showDraw by remember { mutableStateOf(false) }
     var showDonate by remember { mutableStateOf(false) }
     var showCapital by remember { mutableStateOf(false) }
+    var showPenalty by remember { mutableStateOf(false) }
 
     val card = cards.firstOrNull { it.partner.id == partnerId }
     val person = people.firstOrNull { it.id == partnerId }
@@ -153,6 +154,14 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
             Spacer(Modifier.height(8.dp))
             NoteBox("المطالبة الكاملة أثناء انهيار المشروع تُعتبر إخلالاً بالأمانة (بند العقد) وتُصادر الأرباح غير المستحقة. القرار بيد المحاسب وحده في وضع الأزمة.")
 
+            // ── خيانة الأمانة (زر محمي بتأكيد + سبب) ──────────────
+            SectionHeader("إجراء استثنائي", "بتأكيد مزدوج")
+            SecondaryButton("⚠️ مصادرة الأرباح المتراكمة (خيانة أمانة)", Modifier.fillMaxWidth()) {
+                showPenalty = true
+            }
+            Spacer(Modifier.height(6.dp))
+            NoteBox("يُصادر الأرباح المتراكمة غير المستحقة فقط ويوزّعها بالتساوي على باقي الشركاء، ولا يمسّ رأس المال. يُسجَّل السبب وكل قيد في سجل التدقيق.")
+
             Spacer(Modifier.height(16.dp))
             NoteBox("التبرع برأس المال قرار فردي لا يحتاج موافقة: ينقل المبلغ من أرباحك إلى رأس مالك في الشركة.")
             Spacer(Modifier.height(16.dp))
@@ -165,6 +174,7 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
         if (showDonate) DonateDialog(container, safeCard, onDismiss = { showDonate = false })
         if (showCapital) AddCapitalDialog(container, safeCard, onDismiss = { showCapital = false })
         if (showDraw) QuickDrawDialog(container, safeCard, onDismiss = { showDraw = false })
+        if (showPenalty) PenaltyDialog(container, safeCard, onDismiss = { showPenalty = false })
     }
 }
 
@@ -281,6 +291,58 @@ private fun AddCapitalDialog(container: AppContainer, card: PartnerCard, onDismi
             Spacer(Modifier.height(6.dp))
             SecondaryButton("إلغاء", Modifier.fillMaxWidth()) { onDismiss() }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** حوار مصادرة الأرباح — تأكيد مزدوج + سبب إلزامي (A10) */
+@Composable
+private fun PenaltyDialog(
+    container: AppContainer,
+    card: PartnerCard,
+    onDismiss: () -> Unit
+) {
+    val t = LocalThemeTokens.current
+    val scope = rememberCoroutineScope()
+    var reason by remember { mutableStateOf("") }
+    var confirmed by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radius))
+                .background(t.surfaceSolid).padding(16.dp)
+        ) {
+            Text("مصادرة الأرباح المتراكمة", style = MaterialTheme.typography.titleMedium, color = Color(0xFFD93036), fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "الشريك: ${card.partner.fullName} · الأرباح الحالية ${Money.format(card.profit)} ر.ي",
+                style = MaterialTheme.typography.bodySmall, color = t.muted
+            )
+            Spacer(Modifier.height(8.dp))
+            result?.let { NoteBox(it, Color(0xFF2E9E63)); return@Dialog }
+            QatTextField("سبب القرار (إلزامي — يُحفظ في التدقيق)", reason, { reason = it })
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton(
+                if (confirmed) "✓ تم التأكيد — اضغط الزر أدناه" else "تأكيد أول: أفهم أن هذا لا يُلغى",
+                Modifier.fillMaxWidth(),
+                enabled = !confirmed
+            ) { confirmed = true }
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton(
+                "تنفيذ المصادرة",
+                Modifier.fillMaxWidth(),
+                enabled = confirmed && reason.isNotBlank()
+            ) {
+                scope.launch {
+                    val amount = container.operations.applyBetrayalPenalty(card.partner.id, reason)
+                    result = if (amount > 0)
+                        "تمت مصادرة ${Money.format(amount)} ر.ي وتوزيعها على باقي الشركاء."
+                    else "لا توجد أرباح متراكمة للمصادرة"
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            SecondaryButton("رجوع", Modifier.fillMaxWidth(), onClick = onDismiss)
         }
     }
 }
