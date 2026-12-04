@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,6 +26,9 @@ import ye.qatledger.core.di.AppContainer
 import ye.qatledger.core.money.Money
 import ye.qatledger.data.repository.AppSettings
 import ye.qatledger.domain.model.Labels
+import ye.qatledger.ui.components.NoteBox
+import ye.qatledger.ui.components.PrimaryButton
+import ye.qatledger.ui.components.SecondaryButton
 import ye.qatledger.ui.components.SectionHeader
 import ye.qatledger.ui.screens.wallets.ExpensesScreen
 import ye.qatledger.domain.model.ReserveMode

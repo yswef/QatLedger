@@ -65,7 +65,7 @@ object DemoData {
                 db.purchaseLineDao().insert(
                     PurchaseLineEntity(
                         purchaseId = purchaseId, qatType = if (offset % 2 == 0) "برع" else "سائل",
-                        qalagi = qalagi, unitPrice = unitPrice, lineTotal = total, createdAt = now
+                        qalagiCount = qalagi, unitPrice = unitPrice, lineTotal = total
                     )
                 )
                 val sales = total + (14_000L - offset * 1_200L)
@@ -77,7 +77,7 @@ object DemoData {
                 )
                 db.expenseDao().insert(
                     ExpenseEntity(
-                        expenseDate = day, categoryId = null, amount = 3_000L + offset * 200,
+                        expenseDate = day, categoryId = 0L, amount = 3_000L + offset * 200,
                         paymentMethodId = cash.id, description = "$NOTE — مواصلات وأكل", createdAt = now
                     )
                 )
