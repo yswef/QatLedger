@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">دفتر القات</string>
+    <string name="app_subtitle">QatLedger</string>
+    <string name="lock_title">قفل الدخول</string>
+    <string name="share_report">مشاركة التقرير</string>
+    <string name="backup_export">تصدير نسخة احتياطية</string>
+    <string name="backup_import">استيراد نسخة احتياطية</string>
+</resources>

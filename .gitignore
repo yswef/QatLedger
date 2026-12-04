@@ -6,3 +6,21 @@ local.properties
 *.jks
 *.keystore
 .DS_Store
+
+# ── أندرويد / Gradle ──
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.log
+
+# ── أسرار التوقيع (لا تُرفع أبداً) ──
+keystore.properties
+release.jks
+*.jks
+*.keystore
+
+# ── إخراج Room ──
+app/schemas/

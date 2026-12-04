@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونة التطبيق: حزمة أوراق نقدية + ورقة قات (شكل مبسّط، بدون تفاصيل دقيقة) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- ورقة القات (يمين) -->
+    <path
+        android:fillColor="#7BC47F"
+        android:pathData="M70,34 C82,36 88,50 84,66 C80,78 68,84 58,82 C52,80 58,62 62,52 C65,44 66,36 70,34 Z" />
+    <path
+        android:strokeColor="#2F7D5A"
+        android:strokeWidth="1.6"
+        android:pathData="M72,38 C70,52 66,70 60,80" />
+
+    <!-- حزمة أوراق نقدية (يسار) -->
+    <path
+        android:fillColor="#F4E3B0"
+        android:pathData="M26,46 H60 V66 H26 Z" />
+    <path
+        android:fillColor="#E3CB86"
+        android:pathData="M30,40 H64 V60 H30 Z" />
+    <path
+        android:fillColor="#FBF0CF"
+        android:pathData="M34,34 H68 V54 H34 Z" />
+    <path
+        android:strokeColor="#2F7D5A"
+        android:strokeWidth="2.4"
+        android:pathData="M51,38 a6,6 0 1,0 0.1,0 z" />
+
+    <!-- هلال صغير (الأمان) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.85"
+        android:pathData="M46,68 C40,68 36,64 36,58 C36,53 39,49 43,47 C41,50 40,53 40,57 C40,63 44,67 50,67 C49,67.6 47.7,68 46,68 Z" />
+</vector>
