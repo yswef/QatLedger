@@ -13,8 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,18 +52,6 @@ fun SettingsScreen(
     var showPeriod by remember { mutableStateOf(false) }
     var showReminder by remember { mutableStateOf(false) }
     var showReserve by remember { mutableStateOf(false) }
-    var showThemes by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    if (showThemes) {
-        ThemesScreen(
-            currentThemeId = preset.id,
-            onBack = { showThemes = false },
-            onPick = { id -> scope.launch { container.settings.setTheme(id) } }
-        )
-        return
-    }
-
     if (showAudit) {
         AuditLogScreen(container, onBack = { showAudit = false })
         return
@@ -117,7 +103,6 @@ fun SettingsScreen(
             title = "الثيم",
             value = preset.name,
             subtitle = "8 ثيمات · ${navStyleName(preset.tokens.navStyle)}",
-            onClick = { showThemes = true },
             highlight = true,
             onClick = { onOpenThemes() }
         )

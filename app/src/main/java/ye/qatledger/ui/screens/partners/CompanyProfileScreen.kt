@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import ye.qatledger.core.di.AppContainer
 import ye.qatledger.core.money.Money
 import ye.qatledger.core.time.DateUtils
@@ -32,6 +33,7 @@ import ye.qatledger.ui.theme.LocalThemeTokens
 fun CompanyProfileScreen(container: AppContainer, onBack: () -> Unit) {
     val t = LocalThemeTokens.current
     val share = rememberShare()
+    val scope = rememberCoroutineScope()
     val cards by container.partners.observeCards().collectAsStateWithLifecycle(initialValue = emptyList())
     val totalCapital by container.partners.observeTotalCapital().collectAsStateWithLifecycle(initialValue = 0L)
     val receivables by container.database.debtDao().observeOutstanding(DebtDirection.RECEIVABLE).collectAsStateWithLifecycle(initialValue = 0L)
@@ -179,8 +181,10 @@ fun CompanyProfileScreen(container: AppContainer, onBack: () -> Unit) {
             enable = !crisis,
             onDismiss = { showCrisis = false },
             onConfirm = { reason ->
-                container.operations.setCrisisMode(!crisis, reason)
-                showCrisis = false
+                scope.launch {
+                    container.operations.setCrisisMode(!crisis, reason)
+                    showCrisis = false
+                }
             }
         )
     }
@@ -197,7 +201,7 @@ private fun CrisisDialog(enable: Boolean, onDismiss: () -> Unit, onConfirm: (Str
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.cardRadius))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radius))
                 .background(t.surfaceSolid).padding(16.dp)
         ) {
             Text(

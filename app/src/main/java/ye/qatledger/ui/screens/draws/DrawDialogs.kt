@@ -35,7 +35,7 @@ fun SignatureDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.cardRadius))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radius))
                 .background(t.surfaceSolid).padding(16.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = t.text, fontWeight = FontWeight.Bold)
@@ -70,7 +70,7 @@ fun ConfirmDialog(
     val t = LocalThemeTokens.current
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.cardRadius))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radius))
                 .background(t.surfaceSolid).padding(16.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = t.text, fontWeight = FontWeight.Bold)
