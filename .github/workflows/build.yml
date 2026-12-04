@@ -49,8 +49,25 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
 
-      # نُبني ونُختبر في خطوة واحدة، وننشر أخطاء المترجم في ملخّص التشغيل
-      # (ملخّص التشغيل مقروء عبر واجهة GitHub حتى لو تعذّر تنزيل السجل الكامل)
+      - name: Prepare error annotator
+        run: |
+          cat > /tmp/annotate.py <<'PY'
+          import re, sys
+          log = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+          out = []
+          for path, line, col, msg in re.findall(r'^e: (?:file://)?(\S+?):(\d+):(\d+) (.+)$', log, re.M)[:45]:
+              short = path.rsplit('QatLedger/', 1)[-1]
+              clean = ' '.join(msg.replace('%', '%25').split())[:350]
+              out.append(f"::error file={short},line={line},col={col},title=Kotlin::{clean}")
+          wrong = re.search(r'\* What went wrong:\n(.+?)(?:\n\* Try:|\n\* Get more help|\Z)', log, re.S)
+          if wrong:
+              first = ' '.join(wrong.group(1).split())[:350].replace('%', '%25')
+              out.append(f"::error title=Gradle::{first}")
+          print('\n'.join(out))
+          PY
+
+      # نُبني ونُختبر في خطوة واحدة، ونحوّل أخطاء المترجم إلى Annotations
+      # (Annotations تُقرأ عبر واجهة GitHub API حتى لو تعذّر تنزيل سجل التشغيل)
       - name: Compile, test & build
         shell: bash
         run: |
@@ -61,14 +78,11 @@ jobs:
             {
               echo "## أخطاء البناء"
               echo '```'
-              grep -E "^(e:|w: .*error)|error:|FAILED|Caused by|What went wrong" /tmp/build.log | head -150
-              echo '```'
-              echo "## آخر 40 سطراً"
-              echo '```'
-              tail -40 /tmp/build.log
+              grep -E "^(e:)|error:|FAILED|Caused by|What went wrong" /tmp/build.log | head -150
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            tail -60 /tmp/build.log
+            tail -80 /tmp/build.log
+            python3 /tmp/annotate.py /tmp/build.log || true
           else
             tail -25 /tmp/build.log
           fi
