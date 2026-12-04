@@ -2,7 +2,9 @@ package ye.qatledger.ui.screens.partners
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -42,7 +44,7 @@ fun PartnerProfileEditDialog(
             Modifier.fillMaxWidth().heightIn(max = 620.dp)
                 .clip(RoundedCornerShape(t.radius))
                 .background(t.surfaceSolid).padding(16.dp)
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .verticalScroll(rememberScrollState())
         ) {
             Text("بيانات الشريك", style = MaterialTheme.typography.titleMedium, color = t.text, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
