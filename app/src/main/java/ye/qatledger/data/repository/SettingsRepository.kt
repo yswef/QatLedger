@@ -2,6 +2,7 @@ package ye.qatledger.data.repository
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import ye.qatledger.data.local.QatDatabase
 import ye.qatledger.data.local.entity.SettingsEntity
@@ -67,12 +68,17 @@ data class AppSettings(
 class SettingsRepository(private val db: QatDatabase) {
     private val dao = db.settingsDao()
 
-    val settings: Flow<AppSettings> = dao.observeAll().map { rows ->
+    val settings: Flow<AppSettings> = dao.observeAll().map { rows -> map(rows) }
+
+    /** قراءة متزامنة (بلا Flow) — تُستخدم داخل معاملات الإقفال */
+    suspend fun current(): AppSettings = map(dao.observeAll().first())
+
+    private fun map(rows: List<SettingsEntity>): AppSettings {
         val m = rows.associate { it.key to it.value }
         fun s(key: String): String? = m[key]
         fun l(key: String, def: Long): Long = s(key)?.toLongOrNull() ?: def
         fun b(key: String, def: Boolean = false): Boolean = s(key)?.toBooleanStrictOrNull() ?: def
-        AppSettings(
+        return AppSettings(
             themeId = s(SettingsKeys.THEME) ?: "glass_light",
             reserveMode = s(SettingsKeys.RESERVE_MODE)?.let { runCatching { ReserveMode.valueOf(it) }.getOrNull() } ?: ReserveMode.FIXED,
             reserveTarget = l(SettingsKeys.RESERVE_TARGET, 20_000),

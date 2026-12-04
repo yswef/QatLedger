@@ -218,6 +218,9 @@ interface SaleDao {
     @Query("SELECT COALESCE(SUM(amount),0) FROM sales s JOIN payment_methods p ON p.id = s.paymentMethodId WHERE s.voidedAt IS NULL AND s.saleDate = :date AND p.kind = 'CASH' AND s.isCredit = 0")
     suspend fun cashForDate(date: Long): Long
 
+    @Query("SELECT * FROM sales WHERE id = :id")
+    suspend fun getById(id: Long): SaleEntity?
+
     @Insert
     suspend fun insert(entity: SaleEntity): Long
 
@@ -265,6 +268,9 @@ interface ExpenseDao {
     @Query("SELECT COALESCE(SUM(amount),0) FROM expenses WHERE voidedAt IS NULL AND expenseDate BETWEEN :from AND :to AND paidFromReserve = 0")
     suspend fun totalBetween(from: Long, to: Long): Long
 
+    @Query("SELECT * FROM expenses WHERE id = :id")
+    suspend fun getById(id: Long): ExpenseEntity?
+
     @Insert
     suspend fun insert(entity: ExpenseEntity): Long
 
@@ -280,6 +286,12 @@ interface DebtDao {
 
     @Query("SELECT * FROM debts WHERE id = :id")
     suspend fun getById(id: Long): DebtEntity?
+
+    @Query("SELECT * FROM debts WHERE supplierId = :supplierId AND direction = 'PAYABLE' AND status IN ('OPEN','PARTIAL') ORDER BY dueDate IS NULL, dueDate, id")
+    suspend fun openPayablesOfSupplier(supplierId: Long): List<DebtEntity>
+
+    @Query("SELECT * FROM debts WHERE direction = 'RECEIVABLE' AND status IN ('OPEN','PARTIAL') ORDER BY id")
+    suspend fun openReceivables(): List<DebtEntity>
 
     @Query("SELECT * FROM debts WHERE origin = :origin AND originId = :originId LIMIT 1")
     suspend fun findByOrigin(origin: ye.qatledger.domain.model.DebtOrigin, originId: Long): DebtEntity?

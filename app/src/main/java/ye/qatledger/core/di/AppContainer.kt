@@ -22,9 +22,14 @@ class AppContainer(context: Context) {
     val settings: SettingsRepository by lazy { SettingsRepository(database) }
     val partners: PartnerRepository by lazy { PartnerRepository(database) }
     val dashboard: DashboardRepository by lazy { DashboardRepository(database, settings) }
+    val ledger: ye.qatledger.data.repository.LedgerRepository by lazy { ye.qatledger.data.repository.LedgerRepository(database) }
+    val audit: ye.qatledger.data.repository.AuditRepository by lazy { ye.qatledger.data.repository.AuditRepository(database) }
 
     /** حالات الاستخدام اليومية (شراء/بيع/مصروف/سحب/إقفال) — تُبنى في المرحلة التالية */
-    val operations: OperationsUseCases by lazy { OperationsUseCases(database, settings) }
+    val operations: OperationsUseCases by lazy { OperationsUseCases(database, settings, audit) }
+    val closeDay: ye.qatledger.domain.usecase.CloseDayUseCase by lazy {
+        ye.qatledger.domain.usecase.CloseDayUseCase(database, settings, audit)
+    }
 
     /** يُنفَّذ مرة واحدة من Application.onCreate على خيط خلفي */
     suspend fun initialize() {

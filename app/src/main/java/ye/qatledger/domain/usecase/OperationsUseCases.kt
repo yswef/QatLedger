@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import ye.qatledger.core.time.DateUtils
 import ye.qatledger.data.local.QatDatabase
 import ye.qatledger.data.local.entity.*
+import ye.qatledger.data.repository.AuditRepository
 import ye.qatledger.data.repository.SettingsRepository
 import ye.qatledger.domain.model.*
 
@@ -17,7 +18,8 @@ import ye.qatledger.domain.model.*
  */
 class OperationsUseCases(
     private val db: QatDatabase,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    private val audit: AuditRepository
 ) {
 
     // ────────────────────────────────────────────────────────────
@@ -101,7 +103,101 @@ class OperationsUseCases(
                 )
             )
         }
+
+        audit.log(
+            entity = "purchase", entityId = purchaseId, action = AuditAction.CREATE,
+            after = "فاتورة $invoiceNo · $qalagiTotal علاقي · $total ر.ي (مدفوع $paid، متبقٍ $due)"
+        )
         purchaseId
+    }
+
+    /**
+     * تسديد مستحقات مورد: يوزّع المبلغ على ديون «علينا» المفتوحة لهذا المورد
+     * من الأقدم إلى الأحدث، ويسجّل حركة محفظة واحدة لكل سداد جزئي.
+     * @return إجمالي ما سُدِّد فعلاً
+     */
+    suspend fun paySupplierDebts(supplierId: Long, amount: Long, paymentMethodId: Long): Long = db.withTransaction {
+        if (amount <= 0) return@withTransaction 0L
+        var remaining = amount
+        var paidTotal = 0L
+        val debts = db.debtDao().openPayablesOfSupplier(supplierId)
+        for (debt in debts) {
+            if (remaining <= 0) break
+            val due = debt.amount - debt.paidAmount
+            if (due <= 0) continue
+            val applied = minOf(remaining, due)
+            db.debtPaymentDao().insert(
+                DebtPaymentEntity(
+                    debtId = debt.id, amount = applied, paidAt = DateUtils.today(),
+                    paymentMethodId = paymentMethodId, createdAt = System.currentTimeMillis()
+                )
+            )
+            val newPaid = debt.paidAmount + applied
+            db.debtDao().update(
+                debt.copy(
+                    paidAmount = newPaid,
+                    status = if (newPaid >= debt.amount) DebtStatus.SETTLED else DebtStatus.PARTIAL,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            db.paymentDao().wallets().firstOrNull { it.paymentMethodId == paymentMethodId }?.let { wallet ->
+                db.paymentDao().insertTransaction(
+                    WalletTransactionEntity(
+                        walletId = wallet.id, direction = TxnDirection.OUT, amount = applied,
+                        txnDate = DateUtils.today(), refType = TxnRefType.DEBT_PAYMENT, refId = debt.id,
+                        note = "سداد ${debt.counterpartyName}", createdAt = System.currentTimeMillis()
+                    )
+                )
+            }
+            remaining -= applied
+            paidTotal += applied
+        }
+        if (paidTotal > 0) {
+            audit.log(
+                entity = "supplier", entityId = supplierId, action = AuditAction.UPDATE,
+                after = "سداد $paidTotal ر.ي من مستحقات المورد"
+            )
+        }
+        paidTotal
+    }
+
+    /** إلغاء فاتورة شراء: يعيد أثر المحفظة والدين ويوسم الفاتورة ملغاة */
+    suspend fun voidPurchase(purchaseId: Long): Boolean = db.withTransaction {
+        val p = db.purchaseDao().getById(purchaseId) ?: return@withTransaction false
+        if (p.voidedAt != null) return@withTransaction false
+        val now = System.currentTimeMillis()
+        db.purchaseDao().markVoided(purchaseId, now)
+        db.paymentDao().voidByRef(TxnRefType.PURCHASE, purchaseId, now)
+        db.debtDao().findByOrigin(DebtOrigin.PURCHASE, purchaseId)?.let { debt ->
+            db.debtDao().markVoided(debt.id)
+        }
+        audit.log(
+            entity = "purchase", entityId = purchaseId, action = AuditAction.VOID,
+            before = "فاتورة ${p.invoiceNo} بمبلغ ${p.totalAmount} ر.ي"
+        )
+        true
+    }
+
+    /** إلغاء عملية بيع */
+    suspend fun voidSale(saleId: Long): Boolean = db.withTransaction {
+        val sale = db.saleDao().getById(saleId) ?: return@withTransaction false
+        if (sale.voidedAt != null) return@withTransaction false
+        val now = System.currentTimeMillis()
+        db.saleDao().markVoided(saleId, now)
+        db.paymentDao().voidByRef(TxnRefType.SALE, saleId, now)
+        audit.log(entity = "sale", entityId = saleId, action = AuditAction.VOID, before = "بيع ${sale.amount} ر.ي")
+        true
+    }
+
+    /** إلغاء مصروف */
+    suspend fun voidExpense(expenseId: Long): Boolean = db.withTransaction {
+        val e = db.expenseDao().getById(expenseId) ?: return@withTransaction false
+        if (e.voidedAt != null) return@withTransaction false
+        val now = System.currentTimeMillis()
+        db.expenseDao().markVoided(expenseId, now)
+        db.paymentDao().voidByRef(TxnRefType.EXPENSE, expenseId, now)
+        audit.log(entity = "expense", entityId = expenseId, action = AuditAction.VOID, before = "مصروف ${e.amount} ر.ي")
+        true
     }
 
     private suspend fun nextInvoiceNo(date: Long): String {
@@ -151,6 +247,10 @@ class OperationsUseCases(
                 )
             )
         }
+        audit.log(
+            entity = "sale", entityId = id, action = AuditAction.CREATE,
+            after = "بيع ${if (isCredit) "آجل " else ""}$amount ر.ي" + if (qalagiCount > 0) " · $qalagiCount علاقي" else ""
+        )
         id
     }
 
@@ -184,6 +284,10 @@ class OperationsUseCases(
             )
         }
         // خصم من الاحتياط يحصل في الإقفال؛ هنا نكتفي بالوسم paidFromReserve
+        audit.log(
+            entity = "expense", entityId = id, action = AuditAction.CREATE,
+            after = "مصروف $amount ر.ي" + (description?.let { " · $it" } ?: "")
+        )
         id
     }
 
@@ -227,6 +331,10 @@ class OperationsUseCases(
                 )
             )
         }
+        audit.log(
+            entity = "draw", entityId = id, action = AuditAction.CREATE,
+            after = "سحب $amount ر.ي لشريك #$partnerId بحالة بانتظار التوقيع"
+        )
         id
     }
 
@@ -243,6 +351,7 @@ class OperationsUseCases(
                     signatureHash = signatureHash
                 )
             )
+            audit.log(entity = "draw", entityId = drawId, action = AuditAction.SIGN, after = "توقيع الشريك على سحب ${draw.amount} ر.ي")
             true
         }
 
@@ -260,6 +369,7 @@ class OperationsUseCases(
             )
         )
         db.paymentDao().voidByRef(TxnRefType.DRAW, drawId, now)
+        audit.log(entity = "draw", entityId = drawId, action = AuditAction.VOID, before = "سحب ${draw.amount} ر.ي قائم")
         true
     }
 
@@ -292,6 +402,7 @@ class OperationsUseCases(
                     contributedAt = today, note = note, createdAt = now
                 )
             )
+            audit.log(entity = "partner", entityId = partnerId, action = AuditAction.CREATE, after = "تبرع $amount ر.ي من الأرباح إلى رأس المال")
             true
         }
 
@@ -316,6 +427,7 @@ class OperationsUseCases(
                     note = note ?: "رأس مال", createdAt = now
                 )
             )
+            audit.log(entity = "partner", entityId = partnerId, action = AuditAction.CREATE, after = "إضافة رأس مال $amount ر.ي (${source.name})")
             true
         }
 
@@ -355,6 +467,7 @@ class OperationsUseCases(
                     )
                 )
             }
+            audit.log(entity = "debt", entityId = debtId, action = AuditAction.UPDATE, after = "سداد $applied ر.ي")
             true
         }
 }
