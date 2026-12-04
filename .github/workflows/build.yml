@@ -41,6 +41,21 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
+      # ── مفتاح التوقيع الثابت (يُستعاد من ذاكرة Actions في كل تشغيل) ──
+      - name: Restore signing keystore
+        uses: actions/cache@v4
+        with:
+          path: /tmp/qat-signing
+          key: qatledger-signing-${{ github.repository }}
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash scripts/ci-signing.sh
+
       - name: Ensure platform 34 & build-tools
         run: |
           set -euo pipefail
@@ -118,7 +133,9 @@ jobs:
         shell: bash
         run: |
           set +e
-          gradle --no-daemon --console=plain testDebugUnitTest assembleDebug assembleRelease --stacktrace > /tmp/build.log 2>&1
+          gradle --no-daemon --console=plain testDebugUnitTest assembleDebug assembleRelease \
+            -PversionName="1.0.${GITHUB_RUN_NUMBER}-beta" \
+            --stacktrace > /tmp/build.log 2>&1
           RC=$?
           if [ $RC -ne 0 ]; then
             {
@@ -142,3 +159,15 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
           retention-days: 14
+
+      # ⬇️ هذه هي النسخة القابلة للتثبيت والمشاركة (موقّعة بمفتاح ثابت)
+      - name: Upload signed release APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qatledger-signed-apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/*.json
+          if-no-files-found: warn
+          retention-days: 30
