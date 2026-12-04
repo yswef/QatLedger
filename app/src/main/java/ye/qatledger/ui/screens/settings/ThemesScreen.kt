@@ -1,4 +1,4 @@
-package ye.qatledger.ui.screens.themes
+package ye.qatledger.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

@@ -71,8 +71,9 @@ class PartnerRepository(
                 PartnerCard(
                     partner = p,
                     balance = vesting.balance,
-                    capital = capitalSum.takeIf { it > 0 } ?: profitPartOf(vesting.balance, drawn),
-                    profit = vesting.balance - drawn,
+                    // رأس المال = مجموع قيود رأس المال - القيود الرأسمالية السالبة (سحب/تبرع)
+                    capital = capitalSum,
+                    profit = vesting.balance - capitalSum,
                     drawn = drawn,
                     pendingDraws = pending,
                     unrealised = vesting.unrealisedProfit,
@@ -80,9 +81,6 @@ class PartnerRepository(
                 )
             }
         }
-
-    /** احتياط: عندما لا توجد قيود رأس مال صريحة بعد، نعرض الرصيد كما هو */
-    private fun profitPartOf(balance: Long, drawn: Long): Long = (balance - drawn).coerceAtLeast(0)
 
     fun observePartner(id: Long): Flow<PartnerEntity?> = db.partnerDao().observeById(id)
 

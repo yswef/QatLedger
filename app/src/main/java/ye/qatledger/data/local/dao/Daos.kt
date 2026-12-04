@@ -339,6 +339,9 @@ interface CapitalDao {
     @Query("SELECT COALESCE(SUM(amount),0) FROM capital_contributions WHERE voidedAt IS NULL")
     fun observeTotalCapital(): Flow<Long>
 
+    @Query("SELECT COALESCE(SUM(amount),0) FROM capital_contributions WHERE partnerId = :partnerId AND voidedAt IS NULL")
+    suspend fun sumByPartner(partnerId: Long): Long
+
     @Insert
     suspend fun insert(entity: CapitalContributionEntity): Long
 }
@@ -362,6 +365,9 @@ interface EquityDao {
 
     @Query("SELECT COALESCE(SUM(amountSigned),0) FROM partner_equity_entries WHERE partnerId = :partnerId AND entryType IN ('CAPITAL_IN','CAPITAL_DONATION','SETTLEMENT')")
     fun observeCapitalBalance(partnerId: Long): Flow<Long>
+
+    @Query("SELECT COALESCE(SUM(amountSigned),0) FROM partner_equity_entries WHERE partnerId = :partnerId AND entryType IN ('PROFIT_SHARE','LOSS_SHARE','DONATION','PENALTY')")
+    suspend fun sumProfitByPartner(partnerId: Long): Long
 
     @Insert
     suspend fun insert(entity: EquityEntryEntity): Long

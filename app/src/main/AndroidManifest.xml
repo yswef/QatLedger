@@ -32,6 +32,11 @@
             </intent-filter>
         </activity>
 
+        <!-- التذكير اليومي المحلي (لا يحتاج إنترنت) -->
+        <receiver
+            android:name=".data.reminder.ReminderReceiver"
+            android:exported="false" />
+
         <!-- مزوّد الملفات لمشاركة التقارير والنسخ الاحتياطية -->
         <provider
             android:name="androidx.core.content.FileProvider"

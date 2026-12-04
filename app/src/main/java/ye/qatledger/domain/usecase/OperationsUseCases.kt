@@ -1,6 +1,7 @@
 package ye.qatledger.domain.usecase
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
 import ye.qatledger.core.time.DateUtils
 import ye.qatledger.data.local.QatDatabase
 import ye.qatledger.data.local.entity.*
@@ -430,6 +431,45 @@ class OperationsUseCases(
             audit.log(entity = "partner", entityId = partnerId, action = AuditAction.CREATE, after = "إضافة رأس مال $amount ر.ي (${source.name})")
             true
         }
+
+    // ────────────────────────────────────────────────────────────
+    // 6ب) وضع الأزمة: قرار المحاسب وحده — يُسجَّل بسببه في سجل التدقيق
+    // ────────────────────────────────────────────────────────────
+    suspend fun setCrisisMode(enabled: Boolean, reason: String): Boolean = db.withTransaction {
+        val now = System.currentTimeMillis()
+        val before = settings.get(SettingsKeys.CRISIS_MODE) ?: "false"
+        settings.set(SettingsKeys.CRISIS_MODE, enabled.toString())
+        settings.set(SettingsKeys.CRISIS_REASON, if (enabled) reason else "")
+        settings.set(SettingsKeys.CRISIS_SINCE, if (enabled) now.toString() else "0")
+        audit.log(
+            entity = "settings", entityId = 0, action = AuditAction.CRISIS_TOGGLE,
+            before = "crisis=$before",
+            after = if (enabled) "تفعيل وضع الأزمة: $reason" else "إلغاء وضع الأزمة"
+        )
+        true
+    }
+
+    /**
+     * تقييم طلب انسحاب شريك — قراءة فقط (لا يخصم شيئاً).
+     * القاعدة: 50% من (رأس المال + الأرباح المستحقة) شريطة ألا يُضر بالمشروع.
+     * في وضع الأزمة: لا يُدفع، ويُسجَّل الطلب كدين مؤجل، والمطالبة الكاملة = خيانة أمانة.
+     */
+    suspend fun evaluateExit(partnerId: Long): ye.qatledger.domain.calc.ExitSettlement.Result {
+        val capital = db.capitalDao().sumByPartner(partnerId)
+        val profit = db.equityDao().sumProfitByPartner(partnerId)
+        val liquidity = db.paymentDao().observeAllBalances().first().sumOf { it.balance }
+        val liabilities = db.debtDao().observeOutstanding(ye.qatledger.domain.model.DebtDirection.PAYABLE).first()
+        val crisis = (settings.get(SettingsKeys.CRISIS_MODE) ?: "false").toBooleanStrictOrNull() ?: false
+        return ye.qatledger.domain.calc.ExitSettlement.evaluate(
+            ye.qatledger.domain.calc.ExitSettlement.Input(
+                partnerCapital = capital,
+                partnerProfit = profit,
+                crisisMode = crisis,
+                liquidity = liquidity,
+                liabilities = liabilities
+            )
+        )
+    }
 
     // ────────────────────────────────────────────────────────────
     // 7) تسديد دين (لنا أو علينا) + حركة محفظة

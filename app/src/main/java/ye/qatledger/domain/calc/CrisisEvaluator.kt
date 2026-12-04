@@ -28,6 +28,19 @@ object CrisisEvaluator {
             }
     }
 
+    fun evaluate(input: Indicators): Outcome = Outcome(input)
+
+    /** نتيجة مختصرة للعرض: الاقتراح + الأسباب (كما هي) */
+    data class Outcome(private val i: Indicators) {
+        val suggestedCrisis: Boolean get() = i.suggestedCrisis
+        val reasons: List<String> get() = i.reasons
+        val consecutiveLossDays: Int get() = i.consecutiveLossDays
+    }
+
+    /**
+     * عدد الأيام الخاسرة المتتالية.
+     * تُمرَّر الأرباح من الأحدث إلى الأقدم (ترتيب observeRecent الافتراضي).
+     */
     fun consecutiveLossDays(netProfitsNewestFirst: List<Long>): Int =
         netProfitsNewestFirst.takeWhile { it < 0 }.size
 }

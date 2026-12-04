@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,9 +48,50 @@ fun SettingsScreen(
     val preset = ThemePresets.byId(settings.themeId)
     var showAudit by remember { mutableStateOf(false) }
     var showExpenses by remember { mutableStateOf(false) }
+    var showSecurity by remember { mutableStateOf(false) }
+    var showBackup by remember { mutableStateOf(false) }
+    var showRates by remember { mutableStateOf(false) }
+    var showPeriod by remember { mutableStateOf(false) }
+    var showReminder by remember { mutableStateOf(false) }
+    var showReserve by remember { mutableStateOf(false) }
+    var showThemes by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    if (showThemes) {
+        ThemesScreen(
+            currentThemeId = preset.id,
+            onBack = { showThemes = false },
+            onPick = { id -> scope.launch { container.settings.setTheme(id) } }
+        )
+        return
+    }
 
     if (showAudit) {
         AuditLogScreen(container, onBack = { showAudit = false })
+        return
+    }
+    if (showSecurity) {
+        SecurityScreen(container, onBack = { showSecurity = false })
+        return
+    }
+    if (showBackup) {
+        BackupScreen(container, onBack = { showBackup = false })
+        return
+    }
+    if (showPeriod) {
+        PeriodScreen(container, onBack = { showPeriod = false })
+        return
+    }
+    if (showReminder) {
+        ReminderScreen(container, onBack = { showReminder = false })
+        return
+    }
+    if (showReserve) {
+        ReserveScreen(container, onBack = { showReserve = false })
+        return
+    }
+    if (showRates) {
+        RatesScreen(container, onBack = { showRates = false })
         return
     }
     if (showExpenses) {
@@ -74,6 +117,7 @@ fun SettingsScreen(
             title = "الثيم",
             value = preset.name,
             subtitle = "8 ثيمات · ${navStyleName(preset.tokens.navStyle)}",
+            onClick = { showThemes = true },
             highlight = true,
             onClick = { onOpenThemes() }
         )
@@ -82,17 +126,20 @@ fun SettingsScreen(
         SettingsRow(
             icon = "🏦", title = "الاحتياطي اليومي",
             value = if (settings.reserveMode == ReserveMode.FIXED) "ثابت" else "متغيّر",
-            subtitle = "الهدف ${Money.format(settings.reserveTarget)} ر.ي · الرصيد ${Money.format(settings.reserveBalance)}"
+            subtitle = "الهدف ${Money.format(settings.reserveTarget)} ر.ي · الرصيد ${Money.format(settings.reserveBalance)}",
+            onClick = { showReserve = true }
         )
         SettingsRow(
             icon = "📆", title = "فترة توزيع الأرباح",
             value = Labels.profitPeriod[settings.profitPeriod] ?: "يومي",
-            subtitle = "موحّدة للثلاثة · الأرصدة تُقيَّد يومياً وتُستحق في نهاية الفترة"
+            subtitle = "موحّدة للثلاثة · الأرصدة تُقيَّد يومياً وتُستحق في نهاية الفترة",
+            onClick = { showPeriod = true }
         )
         SettingsRow(
             icon = "💱", title = "سعر الصرف",
             value = "1 ر.س = ${settings.sarRate}",
-            subtitle = "1 $ = ${settings.usdRate} ر.ي · قابل للتعديل يدوياً"
+            subtitle = "1 $ = ${settings.usdRate} ر.ي · قابل للتعديل يدوياً",
+            onClick = { showRates = true }
         )
         SettingsRow(
             icon = "🧾", title = "المصاريف التشغيلية",
@@ -107,11 +154,17 @@ fun SettingsScreen(
         )
 
         SectionHeader("الحماية والبيانات")
-        SettingsRow(icon = "🔐", title = "قفل الدخول", value = if (settings.pinEnabled) "مفعّل" else "معطّل", subtitle = "PIN / بصمة")
+        SettingsRow(
+            icon = "🔐", title = "قفل الدخول",
+            value = if (settings.pinEnabled) "مفعّل" else "معطّل",
+            subtitle = "PIN / بصمة",
+            onClick = { showSecurity = true }
+        )
         SettingsRow(
             icon = "🗄", title = "نسخ احتياطي",
             value = if (settings.lastBackupAt == 0L) "لم يُنشأ" else "آخر نسخة محفوظة",
-            subtitle = "تصدير / استيراد ملف محلي ZIP"
+            subtitle = "تصدير / استيراد ملف محلي ZIP",
+            onClick = { showBackup = true }
         )
         SettingsRow(
             icon = "📜", title = "سجل التدقيق", value = "كل تعديل",
@@ -121,7 +174,8 @@ fun SettingsScreen(
         SettingsRow(
             icon = "🔔", title = "تذكير يومي",
             value = if (settings.reminderEnabled) "%02d:%02d".format(settings.reminderHour, settings.reminderMinute) else "معطّل",
-            subtitle = "إشعار مسائي لتسجيل حركة اليوم"
+            subtitle = "إشعار مسائي لتسجيل حركة اليوم",
+            onClick = { showReminder = true }
         )
 
         SectionHeader("الشركة")

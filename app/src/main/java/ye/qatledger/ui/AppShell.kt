@@ -18,7 +18,7 @@ import ye.qatledger.ui.screens.purchases.PurchasesScreen
 import ye.qatledger.ui.screens.reports.ReportsScreen
 import ye.qatledger.ui.screens.suppliers.SuppliersScreen
 import ye.qatledger.ui.screens.settings.SettingsScreen
-import ye.qatledger.ui.screens.themes.ThemesScreen
+import ye.qatledger.ui.screens.settings.ThemesScreen
 import ye.qatledger.ui.screens.wallets.WalletsScreen
 import ye.qatledger.ui.theme.QatTheme
 import ye.qatledger.ui.theme.ThemePresets

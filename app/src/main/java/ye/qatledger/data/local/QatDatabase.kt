@@ -75,9 +75,15 @@ abstract class QatDatabase : RoomDatabase() {
         const val NAME = "qatledger.db"
         const val SCHEMA_VERSION = 1
 
-        fun build(context: Context): QatDatabase =
-            Room.databaseBuilder(context, QatDatabase::class.java, NAME)
+        /**
+         * فتح القاعدة. قبل الفتح نتحقق من وجود استعادة معلّقة (ملف ZIP تم التحقق منه):
+         * نستبدل ملف القاعدة ثم نفتح — لا ننسخ فوق قاعدة مفتوحة أبداً (يُفسد WAL).
+         */
+        fun build(context: Context): QatDatabase {
+            ye.qatledger.data.backup.PendingFileRestorer(context.filesDir).applyPendingRestoreOnBoot()
+            return Room.databaseBuilder(context, QatDatabase::class.java, NAME)
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
+        }
     }
 }

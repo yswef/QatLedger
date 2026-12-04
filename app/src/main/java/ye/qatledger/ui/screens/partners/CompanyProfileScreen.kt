@@ -9,6 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -35,12 +38,28 @@ fun CompanyProfileScreen(container: AppContainer, onBack: () -> Unit) {
     val payables by container.database.debtDao().observeOutstanding(DebtDirection.PAYABLE).collectAsStateWithLifecycle(initialValue = 0L)
     val wallets by container.database.paymentDao().observeAllBalances().collectAsStateWithLifecycle(initialValue = emptyList())
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+    var showCrisis by remember { mutableStateOf(false) }
     val closures by container.database.closureDao().observeRecent().collectAsStateWithLifecycle(initialValue = emptyList())
 
+    val crisis = settings?.crisisMode == true
     val totalBalance = cards.sumOf { it.balance }
     val totalProfit = cards.sumOf { it.profit }
     val totalDrawn = cards.sumOf { it.drawn }
     val liquidity = wallets.sumOf { it.balance }
+    val lossDays = remember(closures) {
+        ye.qatledger.domain.calc.CrisisEvaluator.consecutiveLossDays(closures.map { it.netProfit })
+    }
+    val crisisIndicator = remember(liquidity, payables, lossDays, settings?.reserveBalance, settings?.reserveTarget) {
+        ye.qatledger.domain.calc.CrisisEvaluator.evaluate(
+            ye.qatledger.domain.calc.CrisisEvaluator.Indicators(
+                liquidity = liquidity,
+                liabilities = payables,
+                consecutiveLossDays = lossDays,
+                reserveBalance = settings?.reserveBalance ?: 0,
+                reserveTarget = settings?.reserveTarget ?: 0
+            )
+        )
+    }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())) {
         SubScreenHeader(settings?.companyName ?: "ملف الشركة", "مجاميع الشركاء والتقرير العام", onBack)
@@ -69,6 +88,47 @@ fun CompanyProfileScreen(container: AppContainer, onBack: () -> Unit) {
                     "صافي المركز", Money.format(liquidity + receivables - payables) + " ر.ي", emphasis = true
                 )
             }
+
+            // ── مؤشرات الأزمة + المفتاح اليدوي (قرار المحاسب وحده) ──
+            SectionHeader("حالة المشروع", if (crisis) "وضع الأزمة مفعّل" else "طبيعي")
+            val indicator = crisisIndicator
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(t.smallRadius))
+                    .background(
+                        if (crisis) Color(0xFFD93036).copy(alpha = 0.10f)
+                        else t.surface.copy(alpha = if (t.usesGlass) 0.55f else 1f)
+                    ).padding(12.dp)
+            ) {
+                DetailRow("السيولة", Money.format(liquidity) + " ر.ي")
+                DetailRow("الالتزامات", Money.format(payables) + " ر.ي", valueColor = Color(0xFFD93036))
+                DetailRow("الاحتياطي مقابل الهدف", "${Money.format(settings?.reserveBalance ?: 0)} / ${Money.format(settings?.reserveTarget ?: 0)}")
+                DetailRow("أيام خسارة متتالية", "${indicator.consecutiveLossDays} يوم")
+                if (indicator.reasons.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    indicator.reasons.forEach {
+                        Text("• $it", style = MaterialTheme.typography.labelSmall, color = t.muted)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (indicator.suggestedCrisis) "المؤشرات تُشير إلى أزمة — القرار بيدك وحدك."
+                    else "المؤشرات لا تُشير إلى أزمة حالياً.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (indicator.suggestedCrisis) Color(0xFFD93036) else Color(0xFF2E9E63),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton(
+                    if (crisis) "إلغاء وضع الأزمة" else "تفعيل وضع الأزمة",
+                    Modifier.fillMaxWidth()
+                ) { showCrisis = true }
+                if (crisis && (settings?.crisisReason ?: "").isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("السبب المسجَّل: ${settings?.crisisReason}", style = MaterialTheme.typography.labelSmall, color = t.muted)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            NoteBox("وضع الأزمة يوقف دفع الانسحاب (50% من رأس المال) نهائياً حتى التعافي، ويُسجَّل قرارك بسببه في سجل التدقيق. القرار لك وحدك بصفتك المحاسب.")
 
             SectionHeader("حصة كل شريك")
             cards.forEach { c ->
@@ -111,6 +171,54 @@ fun CompanyProfileScreen(container: AppContainer, onBack: () -> Unit) {
                 share(sb.toString(), "التقرير العام — دفتر القات")
             }
             Spacer(Modifier.height(20.dp))
+        }
+    }
+
+    if (showCrisis) {
+        CrisisDialog(
+            enable = !crisis,
+            onDismiss = { showCrisis = false },
+            onConfirm = { reason ->
+                container.operations.setCrisisMode(!crisis, reason)
+                showCrisis = false
+            }
+        )
+    }
+}
+
+/** حوار وضع الأزمة — سبب إلزامي عند التفعيل، ويُسجَّل في سجل التدقيق */
+@Composable
+private fun CrisisDialog(enable: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val t = LocalThemeTokens.current
+    var reason by remember {
+        mutableStateOf(
+            if (enable) "" else "تحسّن السيولة وتعافي المشروع"
+        )
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(t.cardRadius))
+                .background(t.surfaceSolid).padding(16.dp)
+        ) {
+            Text(
+                if (enable) "تفعيل وضع الأزمة" else "إلغاء وضع الأزمة",
+                style = MaterialTheme.typography.titleMedium, color = t.text, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(6.dp))
+            NoteBox(
+                if (enable) "أثناء الأزمة: لا يُدفع أي انسحاب، وتُسجَّل طلبات المطالبة الكاملة كخيانة أمانة. القرار قرارك بصفتك المحاسب."
+                else "سيعود الانسحاب ممكنياً بنسبة 50% من رأس المال + الأرباح المستحقة، شريطة ألا يضر بالمشروع."
+            )
+            Spacer(Modifier.height(10.dp))
+            QatTextField(if (enable) "سبب القرار (إلزامي)" else "ملاحظة التعافي", reason, { reason = it })
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                if (enable) "تفعيل" else "إلغاء الأزمة",
+                Modifier.fillMaxWidth(),
+                enabled = !enable || reason.isNotBlank()
+            ) { onConfirm(reason.ifBlank { "بدون سبب مسجَّل" }) }
+            Spacer(Modifier.height(6.dp))
+            SecondaryButton("رجوع", Modifier.fillMaxWidth(), onClick = onDismiss)
         }
     }
 }

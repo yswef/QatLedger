@@ -34,6 +34,37 @@ class AppContainer(context: Context) {
         ye.qatledger.domain.usecase.CloseDayUseCase(database, settings, audit)
     }
 
+    /** النسخ الاحتياطي المحلي (ZIP + checksum) */
+    val backup: ye.qatledger.data.backup.BackupManager by lazy {
+        ye.qatledger.data.backup.BackupManager(appContext, database)
+    }
+
+    /** قفل PIN/بصمة */
+    val pinManager: ye.qatledger.data.security.PinManager by lazy {
+        ye.qatledger.data.security.PinManager(appContext, settings)
+    }
+
+    /** مرفقات المستندات (صور) داخل مساحة التطبيق */
+    fun attachmentsDir(): java.io.File = java.io.File(appContext.filesDir, "attachments").apply { mkdirs() }
+
+    /** حفظ مرفق مستند مرتبط بعملية (سحب/فاتورة) */
+    suspend fun saveAttachment(owner: ye.qatledger.domain.model.AttachOwner, ownerId: Long, file: java.io.File) {
+        database.attachmentDao().insert(
+            ye.qatledger.data.local.entity.AttachmentEntity(
+                ownerType = owner,
+                ownerId = ownerId,
+                relativePath = file.name,
+                mime = "image/jpeg",
+                sizeBytes = file.length(),
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        audit.log(entity = "attachment", entityId = ownerId, action = ye.qatledger.domain.model.AuditAction.CREATE, after = "إضافة مستند ${file.name}")
+    }
+
+    fun attachmentPath(att: ye.qatledger.data.local.entity.AttachmentEntity): String =
+        java.io.File(attachmentsDir(), att.relativePath).absolutePath
+
     /** يُنفَّذ مرة واحدة من Application.onCreate على خيط خلفي */
     suspend fun initialize() {
         val now = System.currentTimeMillis()
