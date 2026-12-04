@@ -1,11 +1,7 @@
 pluginManagement {
     repositories {
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-            }
-        }
+        // google() أولاً لأن AGP يجلب تبعياته (androidx.databinding…) من هناك
+        google()
         mavenCentral()
         gradlePluginPortal()
     }
