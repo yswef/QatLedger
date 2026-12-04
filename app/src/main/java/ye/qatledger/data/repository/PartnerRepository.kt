@@ -7,6 +7,8 @@ import ye.qatledger.data.local.QatDatabase
 import ye.qatledger.data.local.entity.DrawEntity
 import ye.qatledger.data.local.entity.EquityEntryEntity
 import ye.qatledger.data.local.entity.PartnerEntity
+import ye.qatledger.core.time.DateUtils
+import ye.qatledger.domain.calc.Vesting
 import ye.qatledger.domain.model.DrawStatus
 import ye.qatledger.domain.model.PartnerRole
 
@@ -17,16 +19,21 @@ data class PartnerCard(
     val capital: Long,
     val profit: Long,
     val drawn: Long,
-    val pendingDraws: Long
-) {
-    val available: Long get() = balance - pendingDraws
-}
+    val pendingDraws: Long,
+    /** أرباح هذه الفترة غير المستحقة بعد (تظهر في التفاصيل فقط) */
+    val unrealised: Long = 0,
+    /** المتاح للسحب فعلاً حسب فترة التوزيع المختارة */
+    val available: Long = balance - pendingDraws
+)
 
 /**
  * مستودع الشركاء: يدمج ملفات الشركاء مع دفتر الحقوق والسحوبات.
  * لا يخزّن أرصدة، بل يحسبها من الدفتر (مصدر واحد للحقيقة).
  */
-class PartnerRepository(private val db: QatDatabase) {
+class PartnerRepository(
+    private val db: QatDatabase,
+    private val settingsRepo: SettingsRepository
+) {
 
     fun observePartners(): Flow<List<PartnerEntity>> = db.partnerDao().observePartners()
 
@@ -35,25 +42,41 @@ class PartnerRepository(private val db: QatDatabase) {
     fun observeCards(): Flow<List<PartnerCard>> =
         combine(
             db.partnerDao().observeAll(),
-            db.equityDao().observeBalances(),
+            db.equityDao().observeEntriesAll(),
             db.capitalDao().observeAll(),
-            db.drawDao().observeAll()
-        ) { people, balances, capital, draws ->
-            val balanceMap = balances.associate { it.partnerId to it.total }
+            db.drawDao().observeAll(),
+            settingsRepo.settings
+        ) { values ->
+            @Suppress("UNCHECKED_CAST")
+            val people = values[0] as List<PartnerEntity>
+            val entries = values[1] as List<EquityEntryEntity>
+            val capital = values[2] as List<ye.qatledger.data.local.entity.CapitalContributionEntity>
+            val draws = values[3] as List<DrawEntity>
+            val settings = values[4] as AppSettings
             val partners = people.filter { it.role == PartnerRole.PARTNER }
+            val today = DateUtils.today()
             partners.map { p ->
                 val pDraws = draws.filter { it.partnerId == p.id }
                 val pending = pDraws.filter { it.status == DrawStatus.PENDING_SIGNATURE }.sumOf { it.amount }
                 val drawn = pDraws.filter { it.status != DrawStatus.VOID }.sumOf { it.amount }
                 val capitalSum = capital.filter { it.partnerId == p.id }.sumOf { it.amount }
-                val balance = balanceMap[p.id] ?: 0
+                val vesting = Vesting.compute(
+                    entries = entries.filter { it.partnerId == p.id }.map {
+                        Vesting.Entry(it.entryType, it.amountSigned, it.entryDate)
+                    },
+                    pendingDraws = pending,
+                    today = today,
+                    period = settings.profitPeriod
+                )
                 PartnerCard(
                     partner = p,
-                    balance = balance,
-                    capital = capitalSum.takeIf { it > 0 } ?: profitPartOf(balance, drawn),
-                    profit = balance - drawn,
+                    balance = vesting.balance,
+                    capital = capitalSum.takeIf { it > 0 } ?: profitPartOf(vesting.balance, drawn),
+                    profit = vesting.balance - drawn,
                     drawn = drawn,
-                    pendingDraws = pending
+                    pendingDraws = pending,
+                    unrealised = vesting.unrealisedProfit,
+                    available = vesting.available
                 )
             }
         }

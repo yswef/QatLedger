@@ -9,6 +9,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +24,7 @@ import ye.qatledger.core.money.Money
 import ye.qatledger.data.repository.AppSettings
 import ye.qatledger.domain.model.Labels
 import ye.qatledger.ui.components.SectionHeader
+import ye.qatledger.ui.screens.wallets.ExpensesScreen
 import ye.qatledger.domain.model.ReserveMode
 import ye.qatledger.domain.model.StockDisposition
 import ye.qatledger.ui.theme.LocalThemeTokens
@@ -39,6 +44,17 @@ fun SettingsScreen(
 ) {
     val t = LocalThemeTokens.current
     val preset = ThemePresets.byId(settings.themeId)
+    var showAudit by remember { mutableStateOf(false) }
+    var showExpenses by remember { mutableStateOf(false) }
+
+    if (showAudit) {
+        AuditLogScreen(container, onBack = { showAudit = false })
+        return
+    }
+    if (showExpenses) {
+        ExpensesScreen(container, onBack = { showExpenses = false })
+        return
+    }
 
     Column(
         Modifier
@@ -79,6 +95,12 @@ fun SettingsScreen(
             subtitle = "1 $ = ${settings.usdRate} ر.ي · قابل للتعديل يدوياً"
         )
         SettingsRow(
+            icon = "🧾", title = "المصاريف التشغيلية",
+            value = "سجل مستقل",
+            subtitle = "مواصلات · أكل · إيجار · أخرى — تُخصم من ربح اليوم",
+            onClick = { showExpenses = true }
+        )
+        SettingsRow(
             icon = "🌿", title = "القات المتبقي",
             value = if (settings.defaultStockDisposition == StockDisposition.LOSS) "خسارة فورية" else "ترحيل",
             subtitle = "الافتراضي كما اعتمدت — يمكن تغييره لكل يوم على حدة"
@@ -91,7 +113,11 @@ fun SettingsScreen(
             value = if (settings.lastBackupAt == 0L) "لم يُنشأ" else "آخر نسخة محفوظة",
             subtitle = "تصدير / استيراد ملف محلي ZIP"
         )
-        SettingsRow(icon = "📜", title = "سجل التدقيق", value = "كل تعديل", subtitle = "إنشاء · تعديل · إلغاء · إقفال · توقيع")
+        SettingsRow(
+            icon = "📜", title = "سجل التدقيق", value = "كل تعديل",
+            subtitle = "إنشاء · تعديل · إلغاء · إقفال · توقيع",
+            onClick = { showAudit = true }
+        )
         SettingsRow(
             icon = "🔔", title = "تذكير يومي",
             value = if (settings.reminderEnabled) "%02d:%02d".format(settings.reminderHour, settings.reminderMinute) else "معطّل",

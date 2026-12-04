@@ -20,7 +20,7 @@ class AppContainer(context: Context) {
     val database: QatDatabase = QatDatabase.build(appContext)
 
     val settings: SettingsRepository by lazy { SettingsRepository(database) }
-    val partners: PartnerRepository by lazy { PartnerRepository(database) }
+    val partners: PartnerRepository by lazy { PartnerRepository(database, settings) }
     val dashboard: DashboardRepository by lazy { DashboardRepository(database, settings) }
     val ledger: ye.qatledger.data.repository.LedgerRepository by lazy { ye.qatledger.data.repository.LedgerRepository(database) }
     val audit: ye.qatledger.data.repository.AuditRepository by lazy { ye.qatledger.data.repository.AuditRepository(database) }

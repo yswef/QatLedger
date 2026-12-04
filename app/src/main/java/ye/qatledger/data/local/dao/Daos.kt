@@ -348,6 +348,9 @@ interface EquityDao {
     @Query("SELECT * FROM partner_equity_entries WHERE partnerId = :partnerId ORDER BY entryDate DESC, id DESC")
     fun observeByPartner(partnerId: Long): Flow<List<EquityEntryEntity>>
 
+    @Query("SELECT * FROM partner_equity_entries ORDER BY entryDate, id")
+    fun observeEntriesAll(): Flow<List<EquityEntryEntity>>
+
     @Query("SELECT partnerId, COALESCE(SUM(amountSigned),0) AS total FROM partner_equity_entries GROUP BY partnerId")
     fun observeBalances(): Flow<List<PartnerBalanceRow>>
 

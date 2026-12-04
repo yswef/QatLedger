@@ -7,6 +7,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +36,22 @@ fun PartnersScreen(container: AppContainer) {
     val cards by container.partners.observeCards().collectAsStateWithLifecycle(initialValue = emptyList())
     val totalCapital by container.partners.observeTotalCapital().collectAsStateWithLifecycle(initialValue = 0L)
     val t = LocalThemeTokens.current
+    var openId by remember { mutableStateOf<Long?>(null) }
+    var showCompany by remember { mutableStateOf(false) }
+    var showContract by remember { mutableStateOf(false) }
+
+    openId?.let { id ->
+        PartnerDetailScreen(container, id, onBack = { openId = null })
+        return
+    }
+    if (showCompany) {
+        CompanyProfileScreen(container, onBack = { showCompany = false })
+        return
+    }
+    if (showContract) {
+        ContractScreen(container, onBack = { showContract = false })
+        return
+    }
 
     Column(
         Modifier
@@ -53,7 +72,7 @@ fun PartnersScreen(container: AppContainer) {
         }
         val totalWeight = cards.sumOf { it.partner.shareWeight }.takeIf { it > 0 } ?: 3.0
         cards.forEach { card ->
-            PartnerRow(card, totalWeight)
+            PartnerRow(card, totalWeight) { openId = card.partner.id }
         }
 
         SectionHeader("الشركة", "ملف الشركة والعقد")
@@ -62,13 +81,13 @@ fun PartnersScreen(container: AppContainer) {
             subtitle = "مجاميع الشركاء + التقرير العام",
             value = Money.compact(totalCapital),
             leading = { AvatarCircle("🏢", "#2F7D5A") },
-            onClick = { }
+            onClick = { showCompany = true }
         )
         LedgerRow(
             title = "عقد الشراكة",
             subtitle = "يُولَّد من بيانات الشركاء · تنظيمي وليس بديلاً عن محامٍ",
             leading = { AvatarCircle("⚖", "#B45309") },
-            onClick = { }
+            onClick = { showContract = true }
         )
 
         Spacer(Modifier.height(10.dp))
@@ -81,7 +100,7 @@ fun PartnersScreen(container: AppContainer) {
 }
 
 @Composable
-private fun PartnerRow(card: PartnerCard, totalWeight: Double) {
+private fun PartnerRow(card: PartnerCard, totalWeight: Double, onClick: () -> Unit) {
     val t = LocalThemeTokens.current
     val percent = (card.partner.shareWeight / totalWeight * 100)
     val percentText = String.format("%.1f", percent) + "%"
@@ -97,7 +116,7 @@ private fun PartnerRow(card: PartnerCard, totalWeight: Double) {
             value = Money.compact(card.balance),
             valueColor = if (card.balance >= 0) t.text else Color(0xFFD93036),
             leading = { AvatarCircle(card.partner.shortName, card.partner.avatarColor) },
-            onClick = { }
+            onClick = onClick
         )
         Row(
             Modifier.fillMaxWidth().padding(start = 46.dp, end = 4.dp),
