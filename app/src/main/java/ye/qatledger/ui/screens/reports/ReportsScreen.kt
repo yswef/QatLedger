@@ -11,6 +11,10 @@ import androidx.compose.ui.unit.dp
 import ye.qatledger.core.di.AppContainer
 import ye.qatledger.ui.components.ComingSoonScreenPlaceholder
 
+/**
+ * التقارير: تُبنى في المرحلة 3 (تقرير الفترات، مقارنة الأداء، التصدير/المشاركة).
+ * الشاشة موجودة الآن كي لا يكون أي زر في التنقل ميتاً.
+ */
 @Composable
 fun ReportsScreen(container: AppContainer) {
     ComingSoonScreenPlaceholder(
