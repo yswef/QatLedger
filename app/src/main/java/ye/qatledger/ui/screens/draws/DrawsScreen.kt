@@ -31,14 +31,18 @@ import ye.qatledger.ui.theme.LocalThemeTokens
  *  • يمكن إرفاق صورة مستند لكل سحب، والإلغاء المنطقي يبقي الأثر.
  */
 @Composable
-fun DrawsScreen(container: AppContainer) {
+fun DrawsScreen(
+    container: AppContainer,
+    openFormOnStart: Boolean = false,
+    onQuickConsumed: () -> Unit = {}
+) {
     val t = LocalThemeTokens.current
     val scope = rememberCoroutineScope()
     val cards by container.partners.observeCards().collectAsStateWithLifecycle(initialValue = emptyList())
     val draws by container.database.drawDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val people by container.partners.observeAllPeople().collectAsStateWithLifecycle(initialValue = emptyList())
 
-    var showForm by remember { mutableStateOf(false) }
+    var showForm by remember { mutableStateOf(openFormOnStart) }
     var signTarget by remember { mutableStateOf<Long?>(null) }
     var attachFor by remember { mutableStateOf<Long?>(null) }
     var voidTarget by remember { mutableStateOf<Long?>(null) }

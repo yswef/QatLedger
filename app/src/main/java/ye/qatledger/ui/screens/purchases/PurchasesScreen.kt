@@ -28,11 +28,16 @@ import ye.qatledger.ui.theme.LocalThemeTokens as T
  * زر «شراء جديد» يفتح النموذج (رعوي + نوع القات + عدد العلاقي + السعر + الإجمالي تلقائي).
  */
 @Composable
-fun PurchasesScreen(container: AppContainer) {
+fun PurchasesScreen(
+    container: AppContainer,
+    openFormOnStart: Boolean = false,
+    onQuickConsumed: () -> Unit = {}
+) {
     val rows by container.ledger.observePurchaseRows().collectAsStateWithLifecycle(initialValue = emptyList())
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val t = LocalThemeTokens.current
-    var showForm by remember { mutableStateOf(false) }
+    var showForm by remember { mutableStateOf(openFormOnStart) }
+    LaunchedEffect(openFormOnStart) { if (openFormOnStart) onQuickConsumed() }
     var openInvoice by remember { mutableStateOf<Long?>(null) }
     var showAll by remember { mutableStateOf(false) }
 

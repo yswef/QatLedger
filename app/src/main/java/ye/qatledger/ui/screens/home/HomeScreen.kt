@@ -1,6 +1,7 @@
 package ye.qatledger.ui.screens.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +31,7 @@ import ye.qatledger.ui.theme.glassSurface
  * كل الأرقام حقيقية من قاعدة البيانات (Room Flows) وليست ثابتة.
  */
 @Composable
-fun HomeScreen(container: AppContainer) {
+fun HomeScreen(container: AppContainer, onQuickAdd: (QuickAdd) -> Unit = {}) {
     val state by container.dashboard.observe().collectAsStateWithLifecycle(initialValue = DashboardState())
     val t = LocalThemeTokens.current
 
@@ -175,15 +176,20 @@ fun HomeScreen(container: AppContainer) {
         }
 
         // ── الإدخال السريع ────────────────────────────────────
-        SectionHeader("إضافة سريعة", "ستُفعَّل مع المرحلة 1")
+        SectionHeader("إضافة سريعة", "تُسجَّل فوراً في الدفتر")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickAction("＋ شراء", Modifier.weight(1f))
-            QuickAction("＋ بيع", Modifier.weight(1f))
+            QuickAction("＋ شراء", Modifier.weight(1f), onClick = { onQuickAdd(QuickAdd.PURCHASE) })
+            QuickAction("＋ بيع", Modifier.weight(1f), onClick = { onQuickAdd(QuickAdd.SALE) })
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickAction("＋ مصروف", Modifier.weight(1f))
-            QuickAction("＋ سحب", Modifier.weight(1f))
+            QuickAction("＋ مصروف", Modifier.weight(1f), onClick = { onQuickAdd(QuickAdd.EXPENSE) })
+            QuickAction("＋ سحب", Modifier.weight(1f), onClick = { onQuickAdd(QuickAdd.DRAW) })
+        }
+
+        // ── ملاحظة المحاسب ────────────────────────────────────
+        if (state.isClosed) {
+            NoteBox("أُقفل يوم اليوم. أي إدخال جديد بعد الإقفال يحتاج مراجعة — استخدم التقارير للمراجعة.")
         }
 
         Spacer(Modifier.height(20.dp))
@@ -198,11 +204,12 @@ fun HomeScreen(container: AppContainer) {
 }
 
 @Composable
-private fun QuickAction(text: String, modifier: Modifier = Modifier) {
+private fun QuickAction(text: String, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     val t = LocalThemeTokens.current
     Box(
         modifier
             .height(46.dp)
+            .clickable { onClick() }
             .glassSurface(t, corner = t.smallRadius),
         contentAlignment = Alignment.Center
     ) {

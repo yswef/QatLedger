@@ -6,7 +6,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -23,8 +27,18 @@ import ye.qatledger.ui.theme.LocalThemeTokens
  * وسجل مصاريف اليوم أسفلها. كل رصيد محسوب من دفتر الحركات + الرصيد الافتتاحي.
  */
 @Composable
-fun WalletsScreen(container: AppContainer) {
+fun WalletsScreen(
+    container: AppContainer,
+    openExpenseOnStart: Boolean = false,
+    onQuickConsumed: () -> Unit = {}
+) {
     val t = LocalThemeTokens.current
+    var showExpenses by remember { mutableStateOf(openExpenseOnStart) }
+    LaunchedEffect(openExpenseOnStart) { if (openExpenseOnStart) onQuickConsumed() }
+    if (showExpenses) {
+        ExpensesScreen(container, onBack = { showExpenses = false })
+        return
+    }
     val wallets by container.database.paymentDao().observeWallets().collectAsStateWithLifecycle(initialValue = emptyList())
     val methods by container.database.paymentDao().observeMethods().collectAsStateWithLifecycle(initialValue = emptyList())
     val balances by container.database.paymentDao().observeAllBalances().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -84,6 +98,8 @@ fun WalletsScreen(container: AppContainer) {
             )
         }
 
+        SecondaryButton("سجل المصاريف الكامل", Modifier.fillMaxWidth()) { showExpenses = true }
+        Spacer(Modifier.height(8.dp))
         SectionHeader("مصاريف اليوم", DateUtils.arabicFull(DateUtils.today()))
         if (expenses.isEmpty()) {
             EmptyState("لا مصاريف مسجَّلة اليوم", "تُسجَّل من نموذج المصروف وتُخصم من ربح اليوم")

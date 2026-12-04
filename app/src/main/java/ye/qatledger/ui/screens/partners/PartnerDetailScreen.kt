@@ -41,6 +41,7 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
     val entries by container.partners.observeEquity(partnerId).collectAsStateWithLifecycle(initialValue = emptyList())
     val draws by container.partners.observeDraws(partnerId).collectAsStateWithLifecycle(initialValue = emptyList())
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
 
     var showDraw by remember { mutableStateOf(false) }
     var showDonate by remember { mutableStateOf(false) }
@@ -123,6 +124,35 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
                     showChevron = false
                 )
             }
+            // ── بند الانسحاب ─────────────────────────────────────
+            SectionHeader("بند الانسحاب", "50% من رأس المال")
+            var exit by remember { mutableStateOf<ye.qatledger.domain.calc.ExitSettlement.Result?>(null) }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(t.smallRadius))
+                    .background(t.surface.copy(alpha = if (t.usesGlass) 0.55f else 1f)).padding(12.dp)
+            ) {
+                if (exit == null) {
+                    Text(
+                        "لو طلب الشريك الانسحاب اليوم: تُحسب التسوية فوراً وفق السيولة والالتزامات.",
+                        style = MaterialTheme.typography.bodySmall, color = t.muted
+                    )
+                } else {
+                    val r = exit!!
+                    DetailRow("الاستحقاق (50% من رأس المال)", Money.format(r.entitlement) + " ر.ي", emphasis = true)
+                    DetailRow("القرار", if (r.canPay) "يمكن الصرف الآن" else "لا يمكن الصرف الآن",
+                        valueColor = if (r.canPay) Color(0xFF2E9E63) else Color(0xFFD93036))
+                    DetailRow("الرصيد بعد الصرف", Money.format(r.remainingAfterPay) + " ر.ي")
+                    Spacer(Modifier.height(6.dp))
+                    Text(r.reason, style = MaterialTheme.typography.labelMedium, color = t.muted)
+                }
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("احسب تسوية الانسحاب", Modifier.fillMaxWidth()) {
+                    scope.launch { exit = container.operations.evaluateExit(partnerId) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            NoteBox("المطالبة الكاملة أثناء انهيار المشروع تُعتبر إخلالاً بالأمانة (بند العقد) وتُصادر الأرباح غير المستحقة. القرار بيد المحاسب وحده في وضع الأزمة.")
+
             Spacer(Modifier.height(16.dp))
             NoteBox("التبرع برأس المال قرار فردي لا يحتاج موافقة: ينقل المبلغ من أرباحك إلى رأس مالك في الشركة.")
             Spacer(Modifier.height(16.dp))

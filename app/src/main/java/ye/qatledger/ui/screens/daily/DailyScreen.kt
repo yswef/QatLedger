@@ -30,7 +30,11 @@ import ye.qatledger.ui.theme.LocalThemeTokens
  * فلا يوجد فرق بين ما يُعرض وما يُقيَّد.
  */
 @Composable
-fun DailyScreen(container: AppContainer) {
+fun DailyScreen(
+    container: AppContainer,
+    openSalesOnStart: Boolean = false,
+    onQuickConsumed: () -> Unit = {}
+) {
     val t = LocalThemeTokens.current
     val scope = rememberCoroutineScope()
     val share = rememberShare()
@@ -41,7 +45,8 @@ fun DailyScreen(container: AppContainer) {
     var remainingQalagi by remember { mutableStateOf("0") }
     var disposition by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<CloseDayUseCase.Preview?>(null) }
-    var showSalesForm by remember { mutableStateOf(false) }
+    var showSalesForm by remember { mutableStateOf(openSalesOnStart) }
+    LaunchedEffect(openSalesOnStart) { if (openSalesOnStart) onQuickConsumed() }
     var confirming by remember { mutableStateOf(false) }
     var justClosed by remember { mutableStateOf<String?>(null) }
 

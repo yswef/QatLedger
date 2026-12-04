@@ -37,6 +37,8 @@ fun QatAppShell(container: AppContainer) {
 
     var current by remember { mutableStateOf(Dest.HOME) }
     var showThemes by remember { mutableStateOf(false) }
+    // إدخال سريع من الرئيسية: يفتح الشاشة الفرعية المناسبة داخل التبويب المعني
+    var quick by remember { mutableStateOf<ye.qatledger.ui.screens.home.QuickAdd?>(null) }
     val scope = rememberCoroutineScope()
 
     QatTheme(preset = preset) {
@@ -58,7 +60,18 @@ fun QatAppShell(container: AppContainer) {
                         dest = current,
                         settings = settings,
                         container = container,
-                        onOpenThemes = { showThemes = true }
+                        quick = quick,
+                        onOpenThemes = { showThemes = true },
+                        onQuickAdd = { q ->
+                            quick = q
+                            current = when (q) {
+                                ye.qatledger.ui.screens.home.QuickAdd.PURCHASE -> Dest.PURCHASES
+                                ye.qatledger.ui.screens.home.QuickAdd.SALE -> Dest.DAILY
+                                ye.qatledger.ui.screens.home.QuickAdd.EXPENSE -> Dest.WALLETS
+                                ye.qatledger.ui.screens.home.QuickAdd.DRAW -> Dest.DRAWS
+                            }
+                        },
+                        onQuickConsumed = { quick = null }
                     )
                 }
             }
@@ -71,17 +84,20 @@ private fun ScreenHost(
     dest: Dest,
     settings: AppSettings,
     container: AppContainer,
-    onOpenThemes: () -> Unit
+    quick: ye.qatledger.ui.screens.home.QuickAdd?,
+    onOpenThemes: () -> Unit,
+    onQuickAdd: (ye.qatledger.ui.screens.home.QuickAdd) -> Unit,
+    onQuickConsumed: () -> Unit
 ) {
     when (dest) {
-        Dest.HOME -> HomeScreen(container)
-        Dest.PURCHASES -> PurchasesScreen(container)
+        Dest.HOME -> HomeScreen(container, onQuickAdd = onQuickAdd)
+        Dest.PURCHASES -> PurchasesScreen(container, openFormOnStart = quick == ye.qatledger.ui.screens.home.QuickAdd.PURCHASE, onQuickConsumed = onQuickConsumed)
         Dest.SUPPLIERS -> SuppliersScreen(container)
-        Dest.DAILY -> DailyScreen(container)
+        Dest.DAILY -> DailyScreen(container, openSalesOnStart = quick == ye.qatledger.ui.screens.home.QuickAdd.SALE, onQuickConsumed = onQuickConsumed)
         Dest.PARTNERS -> PartnersScreen(container)
         Dest.DEBTS -> DebtsScreen(container)
-        Dest.DRAWS -> DrawsScreen(container)
-        Dest.WALLETS -> WalletsScreen(container)
+        Dest.DRAWS -> DrawsScreen(container, openFormOnStart = quick == ye.qatledger.ui.screens.home.QuickAdd.DRAW, onQuickConsumed = onQuickConsumed)
+        Dest.WALLETS -> WalletsScreen(container, openExpenseOnStart = quick == ye.qatledger.ui.screens.home.QuickAdd.EXPENSE, onQuickConsumed = onQuickConsumed)
         Dest.REPORTS -> ReportsScreen(container)
         Dest.SETTINGS -> SettingsScreen(settings, container, onOpenThemes)
     }
