@@ -86,10 +86,10 @@ jobs:
 
           # 3) أسطر التشخيص المهمة (أخطاء انهيار الـ daemon، استثناءات، تجاوز الذاكرة)
           import re as _re
-          keys = _re.compile(r'(FAILURE:|Unresolved|error:|Exception:|Caused by:|OutOfMemory|daemon|Unsupported|Could not|Execution failed)', _re.I)
+          keys = _re.compile(r'(\[ksp\]|^e: |Unresolved|error:|OutOfMemory|Unsupported|Could not)', _re.I)
           seen = 0
           for line in log.splitlines():
-              if seen >= 25: break
+              if seen >= 30: break
               if keys.search(line) and 'at org.gradle' not in line:
                   out.append("::error title=diag::" + ' '.join(line.split())[:600].replace('%', '%25'))
                   seen += 1
