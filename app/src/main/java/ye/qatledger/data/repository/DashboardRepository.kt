@@ -108,7 +108,7 @@ class DashboardRepository(private val db: QatDatabase, private val settingsRepo:
                 DayBar(
                     day = day,
                     label = DateUtils.weekdayShort(day),
-                    sales = c?.grossSales ?: if (day == today) salesTotal else 0,
+                    sales = c?.let { closureSalesTotal(it) } ?: if (day == today) salesTotal else 0,
                     profit = c?.netProfit ?: 0
                 )
             }
@@ -118,26 +118,31 @@ class DashboardRepository(private val db: QatDatabase, private val settingsRepo:
                 PartnerShare(it.shortName, perPartner, it.avatarColor)
             }
 
-        return DashboardState(
-            today = today,
-            salesTotal = salesTotal,
-            purchasesTotal = purchasesTotal,
-            qalagiQty = qalagi,
-            expensesTotal = expensesTotal,
-            cashBalance = cash,
-            walletsTotal = walletSum,
-            pendingDrawsCount = pendingDraws.count { it.status == DrawStatus.PENDING_SIGNATURE },
-            pendingDrawsTotal = pendingTotal,
-            receivables = receivables,
-            payables = payables,
-            reserveBalance = settings.reserveBalance,
-            reserveTarget = settings.reserveTarget,
-            sarRate = settings.sarRate,
-            usdRate = settings.usdRate,
-            isClosed = closure != null,
-            closure = closure,
-            last7Days = byDay,
-            partnerShares = shares
-        )
+            DashboardState(
+                today = today,
+                salesTotal = salesTotal,
+                purchasesTotal = purchasesTotal,
+                qalagiQty = qalagi,
+                expensesTotal = expensesTotal,
+                cashBalance = cash,
+                walletsTotal = walletSum,
+                pendingDrawsCount = pendingDraws.count { it.status == DrawStatus.PENDING_SIGNATURE },
+                pendingDrawsTotal = pendingTotal,
+                receivables = receivables,
+                payables = payables,
+                reserveBalance = settings.reserveBalance,
+                reserveTarget = settings.reserveTarget,
+                sarRate = settings.sarRate,
+                usdRate = settings.usdRate,
+                isClosed = closure != null,
+                closure = closure,
+                last7Days = byDay,
+                partnerShares = shares
+            )
+        }
     }
+
+    /** إجمالي مبيعات اليوم من لقطة الإقفال (نقد + محافظ + آجل) */
+    private fun closureSalesTotal(c: DailyClosureEntity): Long =
+        c.cashSalesTotal + c.walletSalesTotal + c.creditSalesTotal
 }
