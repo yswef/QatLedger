@@ -251,7 +251,7 @@ class OperationsUseCases(
         val draw = db.drawDao().getById(drawId) ?: return@withTransaction false
         if (draw.status == DrawStatus.VOID) return@withTransaction false
         val now = System.currentTimeMillis()
-        db.drawDao().void(drawId, now)
+        db.drawDao().markVoided(drawId, now)
         db.equityDao().insert(
             EquityEntryEntity(
                 partnerId = draw.partnerId, entryType = EquityEntryType.DRAW_VOID, amountSigned = draw.amount,

@@ -170,7 +170,7 @@ interface PurchaseDao {
     suspend fun update(entity: PurchaseEntity)
 
     @Query("UPDATE purchases SET voidedAt = :when_, updatedAt = :when_ WHERE id = :id")
-    suspend fun void(id: Long, when_: Long)
+    suspend fun markVoided(id: Long, when_: Long)
 }
 
 @Dao
@@ -222,7 +222,7 @@ interface SaleDao {
     suspend fun insert(entity: SaleEntity): Long
 
     @Query("UPDATE sales SET voidedAt = :when_ WHERE id = :id")
-    suspend fun void(id: Long, when_: Long)
+    suspend fun markVoided(id: Long, when_: Long)
 }
 
 // ── 8) القات المتبقي ─────────────────────────────────────────
@@ -269,7 +269,7 @@ interface ExpenseDao {
     suspend fun insert(entity: ExpenseEntity): Long
 
     @Query("UPDATE expenses SET voidedAt = :when_ WHERE id = :id")
-    suspend fun void(id: Long, when_: Long)
+    suspend fun markVoided(id: Long, when_: Long)
 }
 
 // ── 10) المديونيات ───────────────────────────────────────────
@@ -300,7 +300,7 @@ interface DebtDao {
     suspend fun update(entity: DebtEntity)
 
     @Query("UPDATE debts SET status = 'VOID' WHERE id = :id")
-    suspend fun void(id: Long)
+    suspend fun markVoided(id: Long)
 }
 
 @Dao
@@ -394,7 +394,7 @@ interface DrawDao {
     suspend fun update(entity: DrawEntity)
 
     @Query("UPDATE draws SET status = 'VOID', voidedAt = :when_ WHERE id = :id")
-    suspend fun void(id: Long, when_: Long)
+    suspend fun markVoided(id: Long, when_: Long)
 }
 
 // ── 13) التوزيع والإقفال ─────────────────────────────────────
