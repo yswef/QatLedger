@@ -104,6 +104,12 @@ fun LockScreen(
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "الرمز الافتراضي 0000 — غيّره من الإعدادات ← قفل الدخول",
+            style = MaterialTheme.typography.labelSmall, color = t.muted, textAlign = TextAlign.Center
+        )
+
         if (biometricEnabled && biometricsOk) {
             Spacer(Modifier.height(14.dp))
             Text(

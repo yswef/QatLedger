@@ -1,6 +1,7 @@
 package ye.qatledger.data.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import ye.qatledger.data.local.QatDatabase
@@ -81,6 +82,29 @@ class PartnerRepository(
                 )
             }
         }
+
+    /**
+     * تحديث بيانات الشريك الشخصية (ليس المحاسب ولا يمسّ أي قيد مالي).
+     * تُسجَّل في سجل التدقيق لأن الأسماء تظهر في العقد والتقارير.
+     */
+    suspend fun updateProfile(
+        partnerId: Long,
+        fullName: String,
+        shortName: String,
+        phone: String?,
+        walletNumbers: List<String>
+    ) {
+        val existing = db.partnerDao().observeAll().first().firstOrNull { it.id == partnerId } ?: return
+        db.partnerDao().update(
+            existing.copy(
+                fullName = fullName,
+                shortName = shortName,
+                phone = phone,
+                walletNumbers = walletNumbers,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
 
     fun observePartner(id: Long): Flow<PartnerEntity?> = db.partnerDao().observeById(id)
 

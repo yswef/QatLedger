@@ -57,6 +57,8 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(8.dp))
+            NoteBox("إذا نسيت الرمز: يمكنك نسخ احتياطي واستعادته، أو إزالة التطبيق وإعادة تثبيته. الرمز لا يُستعاد — لا يُخزَّن نصاً.")
+            Spacer(Modifier.height(8.dp))
             SecondaryButton("تعطيل القفل", Modifier.fillMaxWidth(), enabled = settings?.pinEnabled == true) {
                 scope.launch {
                     container.pinManager.disablePin()

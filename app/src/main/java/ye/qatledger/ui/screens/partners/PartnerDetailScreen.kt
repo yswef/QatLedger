@@ -47,6 +47,7 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
     var showDonate by remember { mutableStateOf(false) }
     var showCapital by remember { mutableStateOf(false) }
     var showPenalty by remember { mutableStateOf(false) }
+    var showEdit by remember { mutableStateOf(false) }
 
     val card = cards.firstOrNull { it.partner.id == partnerId }
     val person = people.firstOrNull { it.id == partnerId }
@@ -81,6 +82,7 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
                 )
             }
 
+            SecondaryButton("✏️ تعديل بيانات الشريك", Modifier.fillMaxWidth()) { showEdit = true }
             SectionHeader("بيانات التواصل والمحافظ")
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(t.smallRadius))
@@ -175,6 +177,7 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
         if (showCapital) AddCapitalDialog(container, safeCard, onDismiss = { showCapital = false })
         if (showDraw) QuickDrawDialog(container, safeCard, onDismiss = { showDraw = false })
         if (showPenalty) PenaltyDialog(container, safeCard, onDismiss = { showPenalty = false })
+        if (showEdit) PartnerProfileEditDialog(container, safeCard, onDismiss = { showEdit = false })
     }
 }
 
