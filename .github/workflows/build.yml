@@ -151,6 +151,22 @@ jobs:
           fi
           exit $RC
 
+      # ── تحقق أن APK الإصدار موقّع فعلاً، وطبع بصمة الشهادة ──
+      - name: Verify APK signature
+        if: hashFiles('app/build/outputs/apk/release/*.apk') != ''
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          BT="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs "$APK" > /tmp/certs.txt 2>&1 || {
+            echo "::error title=توقيع::ملف APK غير موقّع أو التوقيع غير صالح"
+            cat /tmp/certs.txt
+            exit 1
+          }
+          FP="$(grep -m1 'SHA-256 digest' /tmp/certs.txt | sed 's/.*: //')"
+          SZ="$(du -h "$APK" | cut -f1)"
+          echo "::notice title=APK جاهز::موقّع ✓ · الحجم $SZ · بصمة الشهادة SHA-256: $FP"
+
       - name: Upload APK artifact
         if: always()
         uses: actions/upload-artifact@v4
