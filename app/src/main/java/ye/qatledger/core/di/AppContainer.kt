@@ -23,6 +23,9 @@ class AppContainer(context: Context) {
     val partners: PartnerRepository by lazy { PartnerRepository(database, settings) }
     val dashboard: DashboardRepository by lazy { DashboardRepository(database, settings) }
     val ledger: ye.qatledger.data.repository.LedgerRepository by lazy { ye.qatledger.data.repository.LedgerRepository(database) }
+    val reports: ye.qatledger.data.repository.ReportsRepository by lazy {
+        ye.qatledger.data.repository.ReportsRepository(database, partners)
+    }
     val audit: ye.qatledger.data.repository.AuditRepository by lazy { ye.qatledger.data.repository.AuditRepository(database) }
 
     /** حالات الاستخدام اليومية (شراء/بيع/مصروف/سحب/إقفال) — تُبنى في المرحلة التالية */
