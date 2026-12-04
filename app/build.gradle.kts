@@ -14,13 +14,21 @@ val ciVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNul
 val ciVersionName = (project.findProperty("versionName") as String?) ?: "1.0.1"
 
 // ── توقيع الإصدار (مفتاح شخصي ثابت لضمان التحديث السلس) ─────────
-// على CI: keystore.properties يُكتب من GitHub Secrets. محلياً: ضعه بجانب settings.gradle.kts
+// على CI: keystore.properties يُكتب من الأسرار. محلياً: ضعه بجانب settings.gradle.kts
+// أو مرّر -PkeystoreFile=release.jks مباشرة (يُستخدم في CI عندما يولّد الـ workflow مفتاحاً بنفسه).
 val keystorePropsFile = rootProject.file("keystore.properties")
+val cliKeystorePath = (project.findProperty("keystoreFile") as String?)
 val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) FileInputStream(keystorePropsFile).use { load(it) }
+    // قيم الاعتماد الافتراضية لمفتاح يُدار عبر الـ workflow نفسه
+    if (getProperty("storeFile") == null && cliKeystorePath != null) {
+        setProperty("storeFile", cliKeystorePath)
+        setProperty("storePassword", (project.findProperty("keystorePassword") as String?) ?: "qatledger-ci")
+        setProperty("keyAlias", (project.findProperty("keyAlias") as String?) ?: "qatledger")
+        setProperty("keyPassword", (project.findProperty("keyPassword") as String?) ?: "qatledger-ci")
+    }
 }
-val hasSigning = keystorePropsFile.exists() &&
-    keystoreProps.getProperty("storeFile")?.let { rootProject.file(it).exists() } == true
+val hasSigning = keystoreProps.getProperty("storeFile")?.let { rootProject.file(it).exists() } == true
 
 android {
     namespace = "ye.qatledger"

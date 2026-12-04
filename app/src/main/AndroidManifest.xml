@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- قراءة الصور المرفقة كوثائق (Photo Picker لا يحتاج صلاحية، لكن نضيفها للتوافق) -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- حفظ نسخة احتياطية في مجلد الجهاز على أندرويد 9 وأقدم (الإصدارات الأحدث لا تحتاجها) -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <application
         android:name=".QatApp"

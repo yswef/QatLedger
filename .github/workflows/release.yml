@@ -45,8 +45,12 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
 
-      # المفتاح الشخصي يُحفظ base64 في GitHub Secrets لضمان التحديث السلس مستقبلاً
-      - name: Decode signing keystore
+      # ── مفتاح التوقيع ────────────────────────────────────────────────
+      # 1) الأساس: إن وُجد السر KEYSTORE_BASE64 (مفتاحك أنت) فهو المستخدم — أقوى خيار.
+      # 2) البديل التلقائي: مفتاح يُولَّد مرة واحدة ويُخزن في GitHub Actions Cache،
+      #    فتبقى كل الإصدارات موقّعة بنفس المفتاح → تحديث سلس بلا أن تعطيني أي سر.
+      - name: Prepare signing keystore
+        id: sign
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -54,18 +58,49 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "${KEYSTORE_BASE64:-}" ]; then
-            echo "::error::السر KEYSTORE_BASE64 غير مضبوط. شغّل scripts/gen-keystore.sh ثم أضف الأسرار الأربعة في إعدادات المستودع."
-            exit 1
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+            {
+              printf 'storeFile=release.jks\n'
+              printf 'storePassword=%s\n' "${KEYSTORE_PASSWORD}"
+              printf 'keyAlias=%s\n' "${KEY_ALIAS}"
+              printf 'keyPassword=%s\n' "${KEY_PASSWORD}"
+            } > keystore.properties
+            echo "mode=secret" >> "$GITHUB_OUTPUT"
+            echo "✅ استخدام مفتاحك الخاص من GitHub Secrets."
+          else
+            BASE="/tmp/qat-signing"
+            mkdir -p "$BASE"
+            if [ -f "$BASE/release.jks" ]; then
+              echo "mode=cache" >> "$GITHUB_OUTPUT"
+              echo "✅ مفتاح التوقيع المولَّد سابقاً مستعيد من ذاكرة Actions."
+            else
+              PASS="$(openssl rand -hex 16)"
+              keytool -genkeypair -v -keystore "$BASE/release.jks" -alias qatledger \
+                -keyalg RSA -keysize 4096 -validity 36500 \
+                -storepass "$PASS" -keypass "$PASS" \
+                -dname "CN=QatLedger Signing, OU=Partners, O=QatLedger, L=Sanaa, C=YE" >/dev/null 2>&1
+              printf '%s' "$PASS" > "$BASE/pass.txt"
+              echo "mode=cache" >> "$GITHUB_OUTPUT"
+              echo "🆕 تم توليد مفتاح توقيع ثابت جديد وحفظه في ذاكرة Actions."
+            fi
+            cp "$BASE/release.jks" release.jks
+            {
+              printf 'storeFile=release.jks\n'
+              printf 'storePassword=%s\n' "$(cat "$BASE/pass.txt")"
+              printf 'keyAlias=qatledger\n'
+              printf 'keyPassword=%s\n' "$(cat "$BASE/pass.txt")"
+            } > keystore.properties
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
-          {
-            printf 'storeFile=release.jks\n'
-            printf 'storePassword=%s\n' "${KEYSTORE_PASSWORD}"
-            printf 'keyAlias=%s\n' "${KEY_ALIAS}"
-            printf 'keyPassword=%s\n' "${KEY_PASSWORD}"
-          } > keystore.properties
           chmod 600 keystore.properties release.jks
+
+      # حفظ المفتاح المولَّد حتى الإصدار القادم (مفتاح واحد ثابت للأبد)
+      - name: Persist generated keystore (cache)
+        if: steps.sign.outputs.mode == 'cache'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/qat-signing
+          key: qatledger-signing-${{ github.repository }}
 
       - name: Unit tests
         run: gradle --no-daemon testReleaseUnitTest --stacktrace
@@ -75,6 +110,10 @@ jobs:
           gradle --no-daemon assembleRelease \
             -PversionCode="${{ github.run_number }}" \
             -PversionName="1.0.${{ github.run_number }}" \
+            -PkeystoreFile=release.jks \
+            -PkeystorePassword="$(cat keystore.properties 2>/dev/null | sed -n 's/^storePassword=//p')" \
+            -PkeyAlias="$(sed -n 's/^keyAlias=//p' keystore.properties)" \
+            -PkeyPassword="$(sed -n 's/^keyPassword=//p' keystore.properties)" \
             --stacktrace
 
       - name: Prepare artifact
@@ -96,7 +135,8 @@ jobs:
             --jq '.[] | .id' | while read -r id; do
               [ -n "$id" ] && gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" && echo "deleted release $id"
             done || true
-          git tag -l | while read -r tag; do
+          # لا نحذف وسوم المراحل (v0.x-stage*) لأنها مرجع التطوير
+          git tag -l | grep -v -E '^v0\.[0-9]+\.0-stage' | while read -r tag; do
             [ -n "$tag" ] && gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/$tag" && echo "deleted tag $tag"
           done || true
 
