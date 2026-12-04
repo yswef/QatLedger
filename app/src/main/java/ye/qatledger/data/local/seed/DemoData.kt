@@ -20,7 +20,7 @@ object DemoData {
     suspend fun seed(db: QatDatabase, now: Long = System.currentTimeMillis()) {
         val today = DateUtils.today()
         db.withTransaction {
-            val partners = db.partnerDao().observeAllSnapshot().filter { it.role == PartnerRole.PARTNER }
+            val partners = db.partnerDao().allPartnersOnce().filter { it.role == PartnerRole.PARTNER }
             if (partners.isEmpty()) return@withTransaction
             val cash = db.paymentDao().observeMethodsSnapshot().firstOrNull { it.kind == PaymentKind.CASH }
                 ?: return@withTransaction
