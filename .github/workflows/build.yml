@@ -70,6 +70,20 @@ jobs:
               clean = ' '.join(msg.replace('%', '%25').split())[:300]
               out.append(f"::error file={short},line={line},title=javac::{clean}")
 
+          # 2b) نتائج الاختبارات الفاشلة (ملفات XML)
+          import glob, xml.etree.ElementTree as ET
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  for fail in list(case.iter('failure')) + list(case.iter('error')):
+                      msg = ' '.join((fail.get('message') or fail.text or '').split())[:300]
+                      out.append(
+                          "::error title=test::" + case.get('classname','') + " · " + case.get('name','') + " :: " + msg.replace('%', '%25')
+                      )
+
           # 3) أسطر التشخيص المهمة (أخطاء انهيار الـ daemon، استثناءات، تجاوز الذاكرة)
           import re as _re
           keys = _re.compile(r'(FAILURE:|Unresolved|error:|Exception:|Caused by:|OutOfMemory|daemon|Unsupported|Could not|Execution failed)', _re.I)

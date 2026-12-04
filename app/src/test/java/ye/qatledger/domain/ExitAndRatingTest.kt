@@ -15,7 +15,7 @@ class ExitAndRatingTest {
 
     @Test
     fun `half of the capital is the entitlement`() {
-        assertEquals(50_000, exit().entitlement)
+        assertEquals(50_000L, exit().entitlement)
     }
 
     @Test
@@ -29,7 +29,7 @@ class ExitAndRatingTest {
     fun `payout is blocked when it would break liquidity`() {
         val r = exit(liquidity = 70_000, liabilities = 50_000)
         assertFalse(r.canPay)
-        assertEquals(20_000, r.remainingAfterPay)
+        assertEquals(20_000L, r.remainingAfterPay)
     }
 
     @Test

@@ -19,9 +19,9 @@ class VestingTest {
             ),
             pendingDraws = 3_000, today = today, period = ProfitPeriod.DAILY
         )
-        assertEquals(112_000, r.balance)
+        assertEquals(112_000L, r.balance)
         assertEquals(0, r.unrealisedProfit)
-        assertEquals(109_000, r.available)
+        assertEquals(109_000L, r.available)
     }
 
     @Test
@@ -37,9 +37,9 @@ class VestingTest {
             ),
             pendingDraws = 0, today = today, period = ProfitPeriod.MONTHLY
         )
-        assertEquals(60_000, r.balance)
+        assertEquals(60_000L, r.balance)
         assertEquals(4_000, r.unrealisedProfit)
-        assertEquals(56_000, r.isAvailable())
+        assertEquals(56_000L, r.isAvailable())
     }
 
     private fun Vesting.Result.isAvailable(): Long = available
