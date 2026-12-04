@@ -118,7 +118,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          gradle --no-daemon --console=plain testDebugUnitTest assembleDebug --stacktrace > /tmp/build.log 2>&1
+          gradle --no-daemon --console=plain testDebugUnitTest assembleDebug assembleRelease --stacktrace > /tmp/build.log 2>&1
           RC=$?
           if [ $RC -ne 0 ]; then
             {
