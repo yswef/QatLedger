@@ -38,7 +38,37 @@ enum class SupplierType { RAAWI, MOWARRID }
 
 enum class AuditAction { CREATE, UPDATE, VOID, DELETE, CLOSE_DAY, SIGN, IMPORT, EXPORT, CRISIS_TOGGLE, SETTINGS }
 
-enum class AttachOwner { PURCHASE, DRAW, EXPENSE, DEBT, PENALTY, CONTRACT, NONE }
+enum class AttachOwner { PURCHASE, DRAW, EXPENSE, DEBT, PENALTY, CONTRACT, CONTRIBUTION, NONE }
+
+/** نوع ما قدّمه الشريك للشركة */
+enum class ContributionKind {
+    APPLICATION,   // تطبيق/برنامج
+    ASSET,         // أصل مادي (أرض، سيارة، معدات)
+    EQUIPMENT,     // معدة/جهاز
+    VEHICLE,       // وسيلة نقل
+    EFFORT,        // جهد/عمل
+    RELATIONS,     // علاقات/تسهيلات/ضمانات
+    CASH_IN_KIND,  // عينية بضاعة
+    DOCUMENTATION, // أوراق/تراخيص/تسجيل
+    OTHER
+}
+
+/** أساس المشاركة: بالمال، بالجهد، أو كلاهما */
+enum class ParticipationBasis { CAPITAL, EFFORT, BOTH }
+
+/** أدوار داخل الشركة */
+enum class CompanyRole {
+    OWNER_PARTNER,     // شريك مالك
+    OPERATIONS,        // مشغّل/ميداني
+    PURCHASING,        // مسؤول الشراء من الرعويين
+    SALES,             // مسؤول البيع
+    ACCOUNTING,        // المحاسبة والمستخدم الوحيد للتطبيق
+    TECHNOLOGY,        // التقنية/التطبيق والأجهزة
+    LOGISTICS,         // نقل ومواصلات
+    SECURITY,          // حماية/ضمان
+    SUPERVISION,       // إشراف ومتابعة
+    OTHER
+}
 
 enum class ContributionSource { INITIAL, EXTRA, DONATION, SETTLEMENT }
 
@@ -89,5 +119,37 @@ object Labels {
     val supplierType = mapOf(
         SupplierType.RAAWI to "رعوي",
         SupplierType.MOWARRID to "مورد"
+    )
+    val contributionKind = mapOf(
+        ContributionKind.APPLICATION to "تطبيق/برنامج",
+        ContributionKind.ASSET to "أصل مادي",
+        ContributionKind.EQUIPMENT to "معدة/جهاز",
+        ContributionKind.VEHICLE to "وسيلة نقل",
+        ContributionKind.EFFORT to "جهد وعمل",
+        ContributionKind.RELATIONS to "علاقات وتسهيلات",
+        ContributionKind.CASH_IN_KIND to "بضاعة عينية",
+        ContributionKind.DOCUMENTATION to "أوراق وتراخيص",
+        ContributionKind.OTHER to "أخرى"
+    )
+    val participation = mapOf(
+        ParticipationBasis.CAPITAL to "بالمال",
+        ParticipationBasis.EFFORT to "بالجهد فقط",
+        ParticipationBasis.BOTH to "بالمال والجهد"
+    )
+    val companyRole = mapOf(
+        CompanyRole.OWNER_PARTNER to "شريك مالك",
+        CompanyRole.OPERATIONS to "تشغيل ميداني",
+        CompanyRole.PURCHASING to "مسؤول الشراء",
+        CompanyRole.SALES to "مسؤول البيع",
+        CompanyRole.ACCOUNTING to "المحاسبة والدفتر",
+        CompanyRole.TECHNOLOGY to "التقنية والتطبيق",
+        CompanyRole.LOGISTICS to "النقل والمواصلات",
+        CompanyRole.SECURITY to "الحماية والضمان",
+        CompanyRole.SUPERVISION to "الإشراف والمتابعة",
+        CompanyRole.OTHER to "أخرى"
+    )
+    val weekdays = mapOf(
+        1 to "الاثنين", 2 to "الثلاثاء", 3 to "الأربعاء", 4 to "الخميس",
+        5 to "الجمعة", 6 to "السبت", 7 to "الأحد"
     )
 }

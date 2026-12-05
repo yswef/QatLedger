@@ -43,6 +43,11 @@ fun ReportsScreen(container: AppContainer) {
 
     var periodIndex by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) } // 0 فترة · 1 مشتريات · 2 شركاء
+    var showMarkets by remember { mutableStateOf(false) }
+    if (showMarkets) {
+        MarketStatsScreen(container, onBack = { showMarkets = false })
+        return
+    }
     val period = listOf(ProfitPeriod.DAILY, ProfitPeriod.WEEKLY, ProfitPeriod.SEMI_MONTHLY, ProfitPeriod.MONTHLY)[periodIndex]
 
     val range = container.reports.rangeFor(period)
@@ -164,6 +169,10 @@ fun ReportsScreen(container: AppContainer) {
 
         // ── التصدير ──────────────────────────────────────────
         Spacer(Modifier.height(14.dp))
+        SectionHeader("إحصاءات الأسواق")
+        SecondaryButton("🏬 الأسواق وأيام الأسبوع", Modifier.fillMaxWidth()) { showMarkets = true }
+        Spacer(Modifier.height(6.dp))
+
         SectionHeader("تصدير ومشاركة")
         val periodText = summary?.let {
             ReportBuilders.periodReport(it, partnerLines, sar, usd, range.label)

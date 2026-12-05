@@ -39,6 +39,16 @@ fun PartnersScreen(container: AppContainer) {
     var openId by remember { mutableStateOf<Long?>(null) }
     var showCompany by remember { mutableStateOf(false) }
     var showContract by remember { mutableStateOf(false) }
+    var showAllContribs by remember { mutableStateOf(false) }
+    var showMarkets by remember { mutableStateOf(false) }
+    if (showAllContribs) {
+        ye.qatledger.ui.screens.partners.ContributionsScreen(container, onBack = { showAllContribs = false })
+        return
+    }
+    if (showMarkets) {
+        ye.qatledger.ui.screens.markets.MarketsScreen(container, onBack = { showMarkets = false })
+        return
+    }
 
     openId?.let { id ->
         PartnerDetailScreen(container, id, onBack = { openId = null })
@@ -82,6 +92,18 @@ fun PartnersScreen(container: AppContainer) {
             value = Money.compact(totalCapital),
             leading = { AvatarCircle("🏢", "#2F7D5A") },
             onClick = { showCompany = true }
+        )
+        LedgerRow(
+            title = "مساهمات الشركاء",
+            subtitle = "تطبيق، أصول، معدات، جهد — بالقيمة إن عُرفت",
+            leading = { AvatarCircle("🎁", "#0E7490") },
+            onClick = { showAllContribs = true }
+        )
+        LedgerRow(
+            title = "الأسواق",
+            subtitle = "سوق كل يوم + إحصاءاته حسب أيام الأسبوع",
+            leading = { AvatarCircle("🏬", "#7C3AED") },
+            onClick = { showMarkets = true }
         )
         LedgerRow(
             title = "عقد الشراكة",

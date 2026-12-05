@@ -46,7 +46,7 @@ fun NavigationShell(
     val items = Dest.entries
 
     when (preset.tokens.navStyle) {
-        NavStyle.TOP_TABS -> Column(Modifier.fillMaxSize()) {
+        NavStyle.TOP_TABS -> Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             TopTabs(items, current, onSelect, preset)
             content(PaddingValues(top = 0.dp))
         }
@@ -66,12 +66,18 @@ fun NavigationShell(
 
         NavStyle.SIDE_DRAWER -> Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) { content(PaddingValues()) }
-            SidePanel(items, current, onSelect, preset, wide = true)
+            SidePanel(
+                items, current, onSelect, preset, wide = true,
+                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)
+            )
         }
 
         NavStyle.ICON_RAIL -> Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) { content(PaddingValues()) }
-            SidePanel(items, current, onSelect, preset, wide = false)
+            SidePanel(
+                items, current, onSelect, preset, wide = false,
+                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)
+            )
         }
     }
 }
@@ -212,12 +218,13 @@ private fun SidePanel(
     current: Dest,
     onSelect: (Dest) -> Unit,
     preset: Preset,
-    wide: Boolean
+    wide: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val t = preset.tokens
     val width = if (wide) 118.dp else 58.dp
     Column(
-        Modifier
+        modifier
             .width(width)
             .fillMaxHeight()
             .background(t.navSurface)

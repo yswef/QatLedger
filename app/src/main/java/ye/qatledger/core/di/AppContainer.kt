@@ -26,6 +26,9 @@ class AppContainer(context: Context) {
     val reports: ye.qatledger.data.repository.ReportsRepository by lazy {
         ye.qatledger.data.repository.ReportsRepository(database, partners)
     }
+    val contracts: ye.qatledger.data.repository.ContractRepository by lazy {
+        ye.qatledger.data.repository.ContractRepository(database, settings, audit)
+    }
     val audit: ye.qatledger.data.repository.AuditRepository by lazy { ye.qatledger.data.repository.AuditRepository(database) }
 
     /** حالات الاستخدام اليومية (شراء/بيع/مصروف/سحب/إقفال) — تُبنى في المرحلة التالية */

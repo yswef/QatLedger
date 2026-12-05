@@ -41,9 +41,13 @@ import ye.qatledger.data.local.entity.*
         ContractVersionEntity::class,
         ContractSignatureEntity::class,
         AuditLogEntity::class,
-        BackupLogEntity::class
+        BackupLogEntity::class,
+        ye.qatledger.data.local.entity.MarketEntity::class,
+        ye.qatledger.data.local.entity.PartnerContributionEntity::class,
+        ye.qatledger.data.local.entity.PartnerRoleEntity::class,
+        ye.qatledger.data.local.entity.ContractAmendmentEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -70,10 +74,60 @@ abstract class QatDatabase : RoomDatabase() {
     abstract fun auditDao(): AuditDao
     abstract fun attachmentDao(): AttachmentDao
     abstract fun backupLogDao(): BackupLogDao
+    abstract fun marketDao(): MarketDao
+    abstract fun contributionDao(): ContributionDao
+    abstract fun roleDao(): RoleDao
+    abstract fun amendmentDao(): AmendmentDao
 
     companion object {
         const val NAME = "qatledger.db"
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
+
+        /**
+         * هجرة 1 → 2: جداول الأسواق ومساهمات الشركاء وأدوارهم وملاحق العقد،
+         * وأعمدة جديدة على daily_closures و contract_signatures.
+         * لا حذف لأي بيانات موجودة.
+         */
+        /**
+         * ترقية 1→2. آمنة للتشغيل المتكرر (IF NOT EXISTS) وتتخطى الأعمدة الموجودة مسبقاً،
+         * لأن قواعد v1 في الأجهزة القديمة قد تكون أُنشئت بنسخة schema مختلفة قليلاً.
+         */
+        private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            private fun addColumn(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String, column: String, ddl: String) {
+                val exists = db.query("PRAGMA table_info(`$table`)").use { c ->
+                    var found = false
+                    val nameIdx = c.getColumnIndex("name")
+                    while (c.moveToNext()) if (c.getString(nameIdx) == column) { found = true; break }
+                    found
+                }
+                if (!exists) db.execSQL("ALTER TABLE `$table` ADD COLUMN $ddl")
+            }
+
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS `markets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `region` TEXT, `note` TEXT, `isActive` INTEGER NOT NULL DEFAULT 1, `sortOrder` INTEGER NOT NULL DEFAULT 0, `createdAt` INTEGER NOT NULL DEFAULT 0)""")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_markets_name` ON `markets` (`name`)")
+
+                db.execSQL("""CREATE TABLE IF NOT EXISTS `partner_contributions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `partnerId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `value` INTEGER NOT NULL DEFAULT 0, `isValued` INTEGER NOT NULL DEFAULT 0, `countsTowardCapital` INTEGER NOT NULL DEFAULT 0, `contributionDate` INTEGER NOT NULL, `note` TEXT, `createdAt` INTEGER NOT NULL DEFAULT 0, `voidedAt` INTEGER, FOREIGN KEY(`partnerId`) REFERENCES `partners`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_partner_contributions_partnerId` ON `partner_contributions` (`partnerId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_partner_contributions_contributionDate` ON `partner_contributions` (`contributionDate`)")
+
+                db.execSQL("""CREATE TABLE IF NOT EXISTS `partner_roles` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `partnerId` INTEGER NOT NULL, `role` TEXT NOT NULL, `title` TEXT, `description` TEXT, `participation` TEXT NOT NULL, `profitSharePercent` INTEGER NOT NULL DEFAULT 0, `createdAt` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`partnerId`) REFERENCES `partners`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_partner_roles_partnerId` ON `partner_roles` (`partnerId`)")
+
+                db.execSQL("""CREATE TABLE IF NOT EXISTS `contract_amendments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `contractVersionId` INTEGER NOT NULL, `body` TEXT NOT NULL, `createdByPartnerId` INTEGER, `createdAt` INTEGER NOT NULL DEFAULT 0, `signaturesJson` TEXT NOT NULL, FOREIGN KEY(`contractVersionId`) REFERENCES `contract_versions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_contract_amendments_contractVersionId` ON `contract_amendments` (`contractVersionId`)")
+
+                // أعمدة جديدة على لقطات الإقفال
+                addColumn(db, "daily_closures", "marketId", "`marketId` INTEGER")
+                addColumn(db, "daily_closures", "marketName", "`marketName` TEXT")
+
+                // توقيع بالرسم داخل العقد (SVG/JSON لخط الإصبع)
+                addColumn(db, "contract_signatures", "drawnSign", "`drawnSign` TEXT")
+                addColumn(db, "contract_signatures", "isLocked", "`isLocked` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_contract_signatures_contractVersionId_partnerId` ON `contract_signatures` (`contractVersionId`, `partnerId`)")
+                addColumn(db, "draws", "drawnSign", "`drawnSign` TEXT")
+            }
+        }
 
         /**
          * فتح القاعدة. قبل الفتح نتحقق من وجود استعادة معلّقة (ملف ZIP تم التحقق منه):
@@ -83,6 +137,7 @@ abstract class QatDatabase : RoomDatabase() {
             ye.qatledger.data.backup.PendingFileRestorer(context.filesDir).applyPendingRestoreOnBoot()
             return Room.databaseBuilder(context, QatDatabase::class.java, NAME)
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                .addMigrations(MIGRATION_1_2)
                 .build()
         }
     }

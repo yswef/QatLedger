@@ -100,6 +100,8 @@ data class DrawEntity(
     val attachmentId: Long? = null,
     val note: String? = null,
     val referenceNo: String? = null,
+    /** توقيع الشريك بخط يده على إيصال السحب */
+    val drawnSign: String? = null,
     val createdAt: Long = 0,
     val voidedAt: Long? = null
 )
@@ -151,7 +153,10 @@ data class DailyClosureEntity(
     val remainder: Long,
     val reportSnapshot: String,
     val isLocked: Boolean = true,
-    val closedAt: Long
+    val closedAt: Long,
+    /** السوق الذي عُمل فيه هذا اليوم (اختياري) */
+    val marketId: Long? = null,
+    val marketName: String? = null
 )
 
 // ────────────────────────────────────────────────────────────────
@@ -194,7 +199,11 @@ data class ContractSignatureEntity(
     val partnerId: Long,
     val signedAt: Long,
     val method: ContractSignMethod,
-    val hash: String
+    val hash: String,
+    /** خط الإصبع المرسوم (مسار نقطي مُرمَّز) — يظهر داخل نسخة العقد */
+    val drawnSign: String? = null,
+    /** بعد أول توقيع: يُقفل العقد ولا يُعاد توليده أو تعديله */
+    val isLocked: Boolean = false
 )
 
 // ────────────────────────────────────────────────────────────────
