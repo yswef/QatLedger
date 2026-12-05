@@ -48,6 +48,8 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
     var showCapital by remember { mutableStateOf(false) }
     var showPenalty by remember { mutableStateOf(false) }
     var showEdit by remember { mutableStateOf(false) }
+    var showRoles by remember { mutableStateOf(false) }
+    var showContribs by remember { mutableStateOf(false) }
 
     val card = cards.firstOrNull { it.partner.id == partnerId }
     val person = people.firstOrNull { it.id == partnerId }
@@ -83,6 +85,11 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
             }
 
             SecondaryButton("✏️ تعديل بيانات الشريك", Modifier.fillMaxWidth()) { showEdit = true }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton("🧩 أدواره", Modifier.weight(1f)) { showRoles = true }
+                SecondaryButton("🎁 ما قدّمه", Modifier.weight(1f)) { showContribs = true }
+            }
             SectionHeader("بيانات التواصل والمحافظ")
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(t.smallRadius))
@@ -178,6 +185,14 @@ fun PartnerDetailScreen(container: AppContainer, partnerId: Long, onBack: () -> 
         if (showDraw) QuickDrawDialog(container, safeCard, onDismiss = { showDraw = false })
         if (showPenalty) PenaltyDialog(container, safeCard, onDismiss = { showPenalty = false })
         if (showEdit) PartnerProfileEditDialog(container, safeCard, onDismiss = { showEdit = false })
+        if (showRoles) PartnerRolesScreen(
+            container, safeCard.partner.id, safeCard.partner.shortName,
+            onBack = { showRoles = false }
+        )
+        if (showContribs) ContributionsScreen(
+            container, partnerId = safeCard.partner.id, partnerName = safeCard.partner.shortName,
+            onBack = { showContribs = false }
+        )
     }
 }
 

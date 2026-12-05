@@ -48,7 +48,9 @@ class CloseDayUseCase(
         val disposition: StockDisposition,
         val carriedFromPrevious: Long,
         val result: ProfitCalculator.DayResult,
-        val alreadyClosed: Boolean
+        val alreadyClosed: Boolean,
+        val marketId: Long? = null,
+        val marketName: String? = null
     ) {
         val partnerCount: Int get() = result.partnerCount
         val shares: List<Long> get() = result.shares()
@@ -58,8 +60,10 @@ class CloseDayUseCase(
     suspend fun preview(
         date: Long = DateUtils.today(),
         remainingQalagi: Int = 0,
-        disposition: StockDisposition = StockDisposition.LOSS
+        disposition: StockDisposition = StockDisposition.LOSS,
+        marketId: Long? = null
     ): Preview {
+        val market = marketId?.let { id -> db.marketDao().allOnce().firstOrNull { it.id == id } }
         val s = currentSettings()
         val purchases = db.purchaseDao().observeByDate(date).firstValue()
         val sales = db.saleDao().observeByDate(date).firstValue()
@@ -107,7 +111,8 @@ class CloseDayUseCase(
             creditSales = creditSales, purchasesTotal = purchasesTotal, qalagiPurchased = qalagiPurchased,
             expensesTotal = expensesTotal, remainingQalagi = remainingQalagi, unitCost = unitCost,
             remainingValue = remainingValue, disposition = disposition, carriedFromPrevious = carried,
-            result = result, alreadyClosed = db.closureDao().getByDate(date) != null
+            result = result, alreadyClosed = db.closureDao().getByDate(date) != null,
+            marketId = market?.id, marketName = market?.name
         )
     }
 
@@ -200,7 +205,9 @@ class CloseDayUseCase(
                 perPartnerShare = preview.result.perPartnerShare,
                 remainder = preview.result.remainder,
                 reportSnapshot = snapshot,
-                closedAt = now
+                closedAt = now,
+                marketId = preview.marketId,
+                marketName = preview.marketName
             )
         )
 
@@ -216,6 +223,7 @@ class CloseDayUseCase(
         val r = preview.result
         val sb = StringBuilder()
         sb.appendLine("📒 تقرير إقفال ${DateUtils.arabicFull(preview.date)}")
+        preview.marketName?.let { sb.appendLine("🏬 السوق: $it") }
         sb.appendLine("━━━━━━━━━━━━━━━━━━")
         sb.appendLine("المبيعات: ${Money.format(preview.salesTotal)} ر.ي")
         sb.appendLine("  نقد: ${Money.format(preview.cashSales)} · محافظ: ${Money.format(preview.walletSales)} · آجل: ${Money.format(preview.creditSales)}")

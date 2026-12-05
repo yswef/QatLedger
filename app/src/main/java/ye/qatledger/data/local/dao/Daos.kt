@@ -479,8 +479,22 @@ interface ContractDao {
     @Query("SELECT * FROM contract_signatures WHERE contractVersionId = :versionId")
     fun observeSignatures(versionId: Long): Flow<List<ContractSignatureEntity>>
 
+    @Query("SELECT * FROM contract_signatures WHERE contractVersionId = :versionId")
+    suspend fun signaturesOnce(versionId: Long): List<ContractSignatureEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSignature(entity: ContractSignatureEntity): Long
+
+    /** بعد أول توقيع: يُقفل كل توقيعات النسخة (العقد لا يتغير بعدها) */
+    @Query("UPDATE contract_signatures SET isLocked = 1 WHERE contractVersionId = :versionId")
+    suspend fun lockSignatures(versionId: Long)
+
+    /** هل هذه النسخة موقّعة (مقفلة)؟ */
+    @Query("SELECT COUNT(*) FROM contract_signatures WHERE contractVersionId = :versionId AND isLocked = 1")
+    suspend fun lockedCount(versionId: Long): Int
+
+    @Query("SELECT * FROM contract_versions WHERE id = :id")
+    suspend fun versionById(id: Long): ContractVersionEntity?
 }
 
 // ── 15) سجل التدقيق ─────────────────────────────────────────
@@ -522,4 +536,80 @@ interface BackupLogDao {
 
     @Insert
     suspend fun insert(entity: BackupLogEntity): Long
+}
+
+// ── 15) الأسواق ───────────────────────────────────────────────
+@Dao
+interface MarketDao {
+    @Query("SELECT * FROM markets ORDER BY sortOrder, id")
+    fun observeAll(): Flow<List<MarketEntity>>
+
+    @Query("SELECT * FROM markets WHERE isActive = 1 ORDER BY sortOrder, id")
+    fun observeActive(): Flow<List<MarketEntity>>
+
+    @Query("SELECT * FROM markets WHERE isActive = 1 ORDER BY sortOrder, id")
+    suspend fun activeOnce(): List<MarketEntity>
+
+    @Query("SELECT * FROM markets ORDER BY id")
+    suspend fun allOnce(): List<MarketEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(entity: MarketEntity): Long
+
+    @Update
+    suspend fun update(entity: MarketEntity)
+
+    @Query("UPDATE markets SET isActive = :active WHERE id = :id")
+    suspend fun setActive(id: Long, active: Boolean)
+}
+
+// ── 16) مساهمات الشركاء ───────────────────────────────────────
+@Dao
+interface ContributionDao {
+    @Query("SELECT * FROM partner_contributions WHERE voidedAt IS NULL ORDER BY contributionDate DESC, id DESC")
+    fun observeAll(): Flow<List<PartnerContributionEntity>>
+
+    @Query("SELECT * FROM partner_contributions WHERE partnerId = :partnerId AND voidedAt IS NULL ORDER BY contributionDate DESC, id DESC")
+    fun observeByPartner(partnerId: Long): Flow<List<PartnerContributionEntity>>
+
+    @Query("SELECT COALESCE(SUM(CASE WHEN isValued = 1 THEN value ELSE 0 END),0) FROM partner_contributions WHERE voidedAt IS NULL")
+    fun observeValuedTotal(): Flow<Long>
+
+    @Insert
+    suspend fun insert(entity: PartnerContributionEntity): Long
+
+    @Query("UPDATE partner_contributions SET voidedAt = :at WHERE id = :id")
+    suspend fun void(id: Long, at: Long)
+}
+
+// ── 17) أدوار الشركاء ─────────────────────────────────────────
+@Dao
+interface RoleDao {
+    @Query("SELECT * FROM partner_roles ORDER BY partnerId, id")
+    fun observeAll(): Flow<List<PartnerRoleEntity>>
+
+    @Query("SELECT * FROM partner_roles WHERE partnerId = :partnerId ORDER BY id")
+    fun observeByPartner(partnerId: Long): Flow<List<PartnerRoleEntity>>
+
+    @Insert
+    suspend fun insert(entity: PartnerRoleEntity): Long
+
+    @Query("DELETE FROM partner_roles WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM partner_roles ORDER BY partnerId, id")
+    suspend fun allOnce(): List<PartnerRoleEntity>
+}
+
+// ── 18) ملاحق العقد ──────────────────────────────────────────
+@Dao
+interface AmendmentDao {
+    @Query("SELECT * FROM contract_amendments WHERE contractVersionId = :versionId ORDER BY id")
+    fun observe(versionId: Long): Flow<List<ContractAmendmentEntity>>
+
+    @Insert
+    suspend fun insert(entity: ContractAmendmentEntity): Long
+
+    @Query("UPDATE contract_amendments SET signaturesJson = :json WHERE id = :id")
+    suspend fun setSignatures(id: Long, json: String)
 }

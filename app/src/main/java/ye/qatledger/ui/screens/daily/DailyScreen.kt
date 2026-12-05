@@ -49,13 +49,18 @@ fun DailyScreen(
     LaunchedEffect(openSalesOnStart) { if (openSalesOnStart) onQuickConsumed() }
     var confirming by remember { mutableStateOf(false) }
     var justClosed by remember { mutableStateOf<String?>(null) }
+    val markets by container.database.marketDao().observeActive().collectAsStateWithLifecycle(initialValue = emptyList())
+    var marketIndex by remember { mutableIntStateOf(0) }
+    val selectedMarket = markets.getOrNull(marketIndex)
 
     val remaining = Money.parseInput(remainingQalagi)?.toInt() ?: 0
     val dispositionValue = if (disposition == 0) StockDisposition.LOSS else StockDisposition.CARRY
 
     // إعادة حساب المعاينة كلما تغيّر المتبقي أو نوع المعالجة
-    LaunchedEffect(remaining, dispositionValue, settings?.themeId) {
-        preview = container.closeDay.preview(DateUtils.today(), remaining, dispositionValue)
+    LaunchedEffect(remaining, dispositionValue, selectedMarket?.id) {
+        preview = container.closeDay.preview(
+            DateUtils.today(), remaining, dispositionValue, selectedMarket?.id
+        )
     }
 
     if (showSalesForm) {
@@ -155,8 +160,18 @@ fun DailyScreen(
             if (p.carriedFromPrevious > 0) DetailRow("مخزون مُرحَّل من الأمس", Money.format(p.carriedFromPrevious) + " ر.ي")
         }
 
-        // ── الإقفال ─────────────────────────────────────────
+        // ── السوق + الإقفال ─────────────────────────────────
         Spacer(Modifier.height(14.dp))
+        if (closure == null && markets.isNotEmpty()) {
+            SectionHeader("سوق اليوم", "يمكنك تغييره كل يوم")
+            LabeledChoices(
+                "أين عملتم اليوم؟",
+                markets.map { it.name } + listOf("بدون سوق"),
+                marketIndex.coerceIn(0, markets.size),
+                onSelect = { idx -> marketIndex = idx }
+            )
+            Spacer(Modifier.height(6.dp))
+        }
         if (closure == null) {
             PrimaryButton(
                 text = if (confirming) "تأكيد الإقفال النهائي" else "إقفال اليوم",
@@ -164,7 +179,10 @@ fun DailyScreen(
             ) {
                 if (!confirming) { confirming = true; return@PrimaryButton }
                 scope.launch {
-                    val snapshotPreview = container.closeDay.preview(DateUtils.today(), remaining, dispositionValue)
+                    val snapshotPreview = container.closeDay.preview(
+                        DateUtils.today(), remaining, dispositionValue,
+                        markets.getOrNull(marketIndex)?.id
+                    )
                     val id = container.closeDay.close(snapshotPreview)
                     confirming = false
                     if (id != null) {

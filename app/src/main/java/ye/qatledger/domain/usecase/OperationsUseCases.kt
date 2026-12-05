@@ -341,7 +341,12 @@ class OperationsUseCases(
     }
 
     /** توقيع الشريك على السحب → «مُعتمد» */
-    suspend fun signDraw(drawId: Long, method: ContractSignMethod, signatureHash: String): Boolean =
+    suspend fun signDraw(
+        drawId: Long,
+        method: ContractSignMethod,
+        signatureHash: String,
+        drawnSign: String? = null
+    ): Boolean =
         db.withTransaction {
             val draw = db.drawDao().getById(drawId) ?: return@withTransaction false
             if (draw.status != DrawStatus.PENDING_SIGNATURE) return@withTransaction false
@@ -350,10 +355,15 @@ class OperationsUseCases(
                     status = DrawStatus.APPROVED,
                     approvedAt = System.currentTimeMillis(),
                     signedAt = System.currentTimeMillis(),
-                    signatureHash = signatureHash
+                    signatureHash = signatureHash,
+                    drawnSign = drawnSign ?: draw.drawnSign
                 )
             )
-            audit.log(entity = "draw", entityId = drawId, action = AuditAction.SIGN, after = "توقيع الشريك على سحب ${draw.amount} ر.ي")
+            audit.log(
+                entity = "draw", entityId = drawId, action = AuditAction.SIGN,
+                after = "توقيع الشريك بخط يده على سحب ${draw.amount} ر.ي" +
+                    (if (drawnSign.isNullOrBlank()) " (بدون رسم)" else " (مع رسم الخط)")
+            )
             true
         }
 

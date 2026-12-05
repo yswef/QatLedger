@@ -44,6 +44,7 @@ fun DrawsScreen(
 
     var showForm by remember { mutableStateOf(openFormOnStart) }
     var signTarget by remember { mutableStateOf<Long?>(null) }
+    var drawingTarget by remember { mutableStateOf<Long?>(null) }
     var attachFor by remember { mutableStateOf<Long?>(null) }
     var voidTarget by remember { mutableStateOf<Long?>(null) }
     var signError by remember { mutableStateOf<String?>(null) }
@@ -126,7 +127,7 @@ fun DrawsScreen(
                         }
                     }
                     if (pending && !voided) {
-                        SecondaryButton("توقيع") { signTarget = d.id }
+                        SecondaryButton("توقيع بخط اليد") { drawingTarget = d.id }
                     } else if (!voided) {
                         SecondaryButton("إلغاء") { voidTarget = d.id }
                     }
@@ -138,6 +139,29 @@ fun DrawsScreen(
     if (showForm) {
         DrawFormScreen(container = container, cards = cards, onDismiss = { showForm = false })
     }
+    drawingTarget?.let { id ->
+        val draw = draws.firstOrNull { it.id == id }
+        if (draw != null) {
+            DrawSignaturePage(
+                name = nameOf(draw.partnerId),
+                amountText = Money.format(draw.amount) + " ر.ي",
+                onBack = { drawingTarget = null },
+                onSave = { encoded ->
+                    scope.launch {
+                        val hash = Signature.hash(
+                            drawId = draw.id, partnerId = draw.partnerId,
+                            amount = draw.amount, at = System.currentTimeMillis(),
+                            previous = draw.referenceNo ?: ""
+                        )
+                        container.operations.signDraw(draw.id, ContractSignMethod.CONFIRM, hash, encoded)
+                        drawingTarget = null
+                    }
+                }
+            )
+            return
+        }
+    }
+
     signTarget?.let { id ->
         val draw = draws.firstOrNull { it.id == id }
         if (draw != null) {
@@ -228,5 +252,45 @@ private fun DrawFormScreen(
             Spacer(Modifier.height(10.dp))
             SecondaryButton("إلغاء", Modifier.fillMaxWidth(), onClick = onDismiss)
         }
+    }
+}
+
+/** صفحة بيضاء لتوقيع الشريك بخط يده على إيصال السحب */
+@Composable
+private fun DrawSignaturePage(
+    name: String,
+    amountText: String,
+    onBack: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var encoded by remember { mutableStateOf("") }
+    var hasInk by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxSize().background(Color.White)
+            .windowInsetsPadding(WindowInsets.safeDrawing).padding(18.dp)
+    ) {
+        Text(
+            "إيصال سحب",
+            color = Color(0xFF12263A),
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold
+        )
+        Text("الشريك: $name", color = Color(0xFF5A6A7A), style = MaterialTheme.typography.bodyMedium)
+        Text("المبلغ: $amountText", color = Color(0xFF12263A), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "أقرّ باستلام المبلغ المذكور أعلاه.",
+            color = Color(0xFF5A6A7A), style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(Modifier.height(12.dp))
+        SignaturePad(
+            onStrokeCountChange = { hasInk = it > 0 },
+            onEncodedChange = { encoded = it }
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("التاريخ: ${DateUtils.arabicFull(DateUtils.today())}", color = Color(0xFF5A6A7A), style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.weight(1f))
+        PrimaryButton("اعتماد السحب بالتوقيع", Modifier.fillMaxWidth(), enabled = hasInk) { onSave(encoded) }
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton("رجوع", Modifier.fillMaxWidth(), onClick = onBack)
     }
 }
