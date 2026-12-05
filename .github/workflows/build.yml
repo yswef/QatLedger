@@ -1,0 +1,190 @@
+name: Build & Test
+
+# «المترجم» أثناء التطوير: يفشل بسرعة عند أي خطأ Kotlin/Compose/Room.
+# لا يحاول النشر — النشر على main فقط عبر release.yml.
+on:
+  push:
+    branches-ignore: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: assembleDebug + unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          fetch-tags: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Gradle 8.7 مثبّت مباشرة — لا حاجة لملفات gradlew الثنائية في المستودع
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          bash scripts/ci-signing.sh
+          if command -v keytool >/dev/null && [ -f keystore.properties ]; then
+            KS="$(sed -n 's/^storeFile=//p' keystore.properties)"
+            PW="$(sed -n 's/^storePassword=//p' keystore.properties)"
+            AL="$(sed -n 's/^keyAlias=//p' keystore.properties)"
+            echo "مفتاح التوقيع المستخدم: $KS"
+            keytool -list -v -keystore "$KS" -storepass "$PW" -alias "$AL" 2>/dev/null | grep -m1 'SHA256:' || true
+          fi
+
+      - name: Ensure platform 34 & build-tools
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null || true
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
+
+      - name: Prepare error annotator
+        run: |
+          cat > /tmp/annotate.py <<'PY'
+          import re, sys
+          log = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+          out = []
+
+          # 1) أخطاء Kotlin
+          for path, line, col, msg in re.findall(r'^e: (?:file://)?(\S+?):(\d+):(\d+) (.+)$', log, re.M)[:40]:
+              short = path.rsplit('QatLedger/', 1)[-1]
+              clean = ' '.join(msg.replace('%', '%25').split())[:300]
+              out.append(f"::error file={short},line={line},col={col},title=Kotlin::{clean}")
+
+          # 2) أخطاء javac / KSP / عامة
+          for m in re.finditer(r'([^\s:]+\\.(?:java|kt)):(\\d+): error: (.+)', log)[:0] if False else []:
+              pass
+          for path, line, msg in re.findall(r'([^\s:]+\.(?:java|kt)):(\d+): error: (.+)', log)[:20]:
+              short = path.rsplit('QatLedger/', 1)[-1]
+              clean = ' '.join(msg.replace('%', '%25').split())[:300]
+              out.append(f"::error file={short},line={line},title=javac::{clean}")
+
+          # 2b) نتائج الاختبارات الفاشلة (ملفات XML)
+          import glob, xml.etree.ElementTree as ET
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  for fail in list(case.iter('failure')) + list(case.iter('error')):
+                      msg = ' '.join((fail.get('message') or fail.text or '').split())[:300]
+                      out.append(
+                          "::error title=test::" + case.get('classname','') + " · " + case.get('name','') + " :: " + msg.replace('%', '%25')
+                      )
+
+          # 3) أسطر التشخيص المهمة (أخطاء انهيار الـ daemon، استثناءات، تجاوز الذاكرة)
+          import re as _re
+          keys = _re.compile(r'(\[ksp\]|^e: |Unresolved|error:|OutOfMemory|Unsupported|Could not)', _re.I)
+          seen = 0
+          for line in log.splitlines():
+              if seen >= 30: break
+              if keys.search(line) and 'at org.gradle' not in line:
+                  out.append("::error title=diag::" + ' '.join(line.split())[:600].replace('%', '%25'))
+                  seen += 1
+
+          # 4) ذيل السجل مقسّماً إلى لوحات (يضمن ظهور سبب الفشل الحقيقي)
+          tail = log[-9000:]
+          chunk, size = [], 0
+          for line in tail.splitlines():
+              if not line.strip():
+                  continue
+              chunk.append(line.strip())
+              size += len(line)
+              if size > 750:
+                  text = ' '.join(chunk)[:900].replace('%', '%25')
+                  out.append(f"::error title=log-tail::{text}")
+                  chunk, size = [], 0
+          if chunk:
+              out.append("::error title=log-tail::" + ' '.join(chunk)[:900].replace('%', '%25'))
+
+          print('\n'.join(out))
+          PY
+
+      # نُبني ونُختبر في خطوة واحدة، ونحوّل أخطاء المترجم إلى Annotations
+      # (Annotations تُقرأ عبر واجهة GitHub API حتى لو تعذّر تنزيل سجل التشغيل)
+      - name: Compile, test & build
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon --console=plain testDebugUnitTest assembleDebug assembleRelease \
+            -PversionName="1.0.${GITHUB_RUN_NUMBER}-beta" \
+            --stacktrace > /tmp/build.log 2>&1
+          RC=$?
+          if [ $RC -ne 0 ]; then
+            {
+              echo "## أخطاء البناء"
+              echo '```'
+              grep -E "^(e:)|error:|FAILED|Caused by|What went wrong" /tmp/build.log | head -150
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -80 /tmp/build.log
+            python3 /tmp/annotate.py /tmp/build.log || true
+          else
+            tail -25 /tmp/build.log
+          fi
+          exit $RC
+
+      # ── تحقق أن APK الإصدار موقّع فعلاً، وطبع بصمة الشهادة ──
+      - name: Verify APK signature
+        if: hashFiles('app/build/outputs/apk/release/*.apk') != ''
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          BT="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs "$APK" > /tmp/certs.txt 2>&1 || {
+            echo "::error title=توقيع::ملف APK غير موقّع أو التوقيع غير صالح"
+            cat /tmp/certs.txt
+            exit 1
+          }
+          FP="$(grep -m1 'SHA-256 digest' /tmp/certs.txt | sed 's/.*: //')"
+          SZ="$(du -h "$APK" | cut -f1)"
+          echo "::notice title=APK جاهز::موقّع ✓ · الحجم $SZ · بصمة الشهادة SHA-256: $FP"
+
+      - name: Upload APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qatledger-debug-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      # ⬇️ هذه هي النسخة القابلة للتثبيت والمشاركة (موقّعة بمفتاح ثابت)
+      - name: Upload signed release APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qatledger-signed-apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/*.json
+          if-no-files-found: warn
+          retention-days: 30

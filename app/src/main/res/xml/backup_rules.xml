@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- النسخ الاحتياطي لنظام أندرويد معطّل عمداً: النسخ تتم من داخل التطبيق فقط (نسخة احتياطية محلية موثّقة) -->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>
