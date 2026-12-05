@@ -135,7 +135,7 @@ jobs:
         run: |
           set +e
           gradle --no-daemon --console=plain testDebugUnitTest assembleDebug assembleRelease \
-            -PversionName="$(tr -d ' \r\n' < version.txt)-beta.${GITHUB_RUN_NUMBER}" \
+            -PversionName="$(tr -d ' \r\n' < version.txt)" \
             --stacktrace > /tmp/build.log 2>&1
           RC=$?
           if [ $RC -ne 0 ]; then
