@@ -579,7 +579,7 @@ interface ContributionDao {
     suspend fun insert(entity: PartnerContributionEntity): Long
 
     @Query("UPDATE partner_contributions SET voidedAt = :at WHERE id = :id")
-    suspend fun void(id: Long, at: Long)
+    suspend fun softDelete(id: Long, at: Long)
 }
 
 // ── 17) أدوار الشركاء ─────────────────────────────────────────
