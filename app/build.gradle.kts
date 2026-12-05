@@ -9,10 +9,13 @@ plugins {
 }
 
 // ── إصدار التطبيق ────────────────────────────────────────────────
-// CI يمرر رقم التشغيل: -PversionCode=42 -PversionName=1.0.42
+// CI يمرر رقم التشغيل: -PversionCode=42 -PversionName=1.1.0
 val ciVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
-val ciVersionName = (project.findProperty("versionName") as String?)
-    ?: (rootProject.file("version.txt").takeIf { it.exists() }?.readText()?.trim() ?: "1.1.0")
+// رقم الإصدار الظاهر = محتوى version.txt (نفسه المستخدم في وسم الإصدار واسم الـ APK).
+// versionCode يبقى رقم تشغيل CI حتى يزيد دائماً ويمكن التحديث فوق النسخة المثبتة.
+val appVersionName: String = rootProject.file("version.txt")
+    .takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotBlank() } ?: "1.1.0"
+val ciVersionName = (project.findProperty("versionName") as String?) ?: appVersionName
 
 // ── توقيع الإصدار (مفتاح شخصي ثابت لضمان التحديث السلس) ─────────
 // على CI: keystore.properties يُكتب من الأسرار. محلياً: ضعه بجانب settings.gradle.kts

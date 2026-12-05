@@ -46,8 +46,8 @@ jobs:
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
 
       # ── مفتاح التوقيع ────────────────────────────────────────────────
-      # المفتاح الثابت المرفق في signing/ هو الافتراضي (بصمة واحدة للأبد).
-      # إن أضفت KEYSTORE_BASE64 في الأسرار يمكنك استبداله بمفتاحك الشخصي لاحقاً.
+      # المفتاح الثابت المرفق في signing/ هو المصدر الوحيد (بصمة واحدة لكل الإصدارات).
+      # سكربت واحد يشترك فيه build.yml و release.yml كي لا تختلف البصمة بين التشغيلات.
       - name: Prepare signing keystore
         id: sign
         env:
@@ -56,42 +56,11 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          if [ -n "${KEYSTORE_BASE64:-}" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
-            {
-              printf 'storeFile=release.jks\n'
-              printf 'storePassword=%s\n' "${KEYSTORE_PASSWORD}"
-              printf 'keyAlias=%s\n' "${KEY_ALIAS}"
-              printf 'keyPassword=%s\n' "${KEY_PASSWORD}"
-            } > keystore.properties
-            echo "mode=secret" >> "$GITHUB_OUTPUT"
-            echo "✅ استخدام مفتاحك الخاص من GitHub Secrets."
-          else
-            BASE="/tmp/qat-signing"
-            mkdir -p "$BASE"
-            if [ -f "$BASE/release.jks" ]; then
-              echo "mode=cache" >> "$GITHUB_OUTPUT"
-              echo "✅ مفتاح التوقيع المولَّد سابقاً مستعيد من ذاكرة Actions."
-            else
-              PASS="$(openssl rand -hex 16)"
-              keytool -genkeypair -v -keystore "$BASE/release.jks" -alias qatledger \
-                -keyalg RSA -keysize 4096 -validity 36500 \
-                -storepass "$PASS" -keypass "$PASS" \
-                -dname "CN=QatLedger Signing, OU=Partners, O=QatLedger, L=Sanaa, C=YE" >/dev/null 2>&1
-              printf '%s' "$PASS" > "$BASE/pass.txt"
-              echo "mode=cache" >> "$GITHUB_OUTPUT"
-              echo "🆕 تم توليد مفتاح توقيع ثابت جديد وحفظه في ذاكرة Actions."
-            fi
-            cp "$BASE/release.jks" release.jks
-            {
-              printf 'storeFile=release.jks\n'
-              printf 'storePassword=%s\n' "$(cat "$BASE/pass.txt")"
-              printf 'keyAlias=qatledger\n'
-              printf 'keyPassword=%s\n' "$(cat "$BASE/pass.txt")"
-            } > keystore.properties
-          fi
-          chmod 600 keystore.properties release.jks
+          bash scripts/ci-signing.sh
+          keytool -list -v -keystore "$(sed -n 's/^storeFile=//p' keystore.properties)" \
+            -storepass "$(sed -n 's/^storePassword=//p' keystore.properties)" \
+            -alias "$(sed -n 's/^keyAlias=//p' keystore.properties)" 2>/dev/null \
+            | grep -m1 "SHA256:" | sed 's/^ *//' | xargs -r echo "::notice title=مفتاح التوقيع::"
 
       - name: Unit tests
         run: gradle --no-daemon testReleaseUnitTest --stacktrace
