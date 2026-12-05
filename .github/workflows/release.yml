@@ -46,9 +46,8 @@ jobs:
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
 
       # ── مفتاح التوقيع ────────────────────────────────────────────────
-      # 1) الأساس: إن وُجد السر KEYSTORE_BASE64 (مفتاحك أنت) فهو المستخدم — أقوى خيار.
-      # 2) البديل التلقائي: مفتاح يُولَّد مرة واحدة ويُخزن في GitHub Actions Cache،
-      #    فتبقى كل الإصدارات موقّعة بنفس المفتاح → تحديث سلس بلا أن تعطيني أي سر.
+      # المفتاح الثابت المرفق في signing/ هو الافتراضي (بصمة واحدة للأبد).
+      # إن أضفت KEYSTORE_BASE64 في الأسرار يمكنك استبداله بمفتاحك الشخصي لاحقاً.
       - name: Prepare signing keystore
         id: sign
         env:
@@ -94,14 +93,6 @@ jobs:
           fi
           chmod 600 keystore.properties release.jks
 
-      # حفظ المفتاح المولَّد حتى الإصدار القادم (مفتاح واحد ثابت للأبد)
-      - name: Persist generated keystore (cache)
-        if: steps.sign.outputs.mode == 'cache'
-        uses: actions/cache@v4
-        with:
-          path: /tmp/qat-signing
-          key: qatledger-signing-${{ github.repository }}
-
       - name: Unit tests
         run: gradle --no-daemon testReleaseUnitTest --stacktrace
 
@@ -110,7 +101,7 @@ jobs:
           gradle --no-daemon assembleRelease \
             -PversionCode="${{ github.run_number }}" \
             -PversionName="1.0.${{ github.run_number }}" \
-            -PkeystoreFile=release.jks \
+            -PkeystoreFile="$(sed -n 's/^storeFile=//p' keystore.properties)" \
             -PkeystorePassword="$(cat keystore.properties 2>/dev/null | sed -n 's/^storePassword=//p')" \
             -PkeyAlias="$(sed -n 's/^keyAlias=//p' keystore.properties)" \
             -PkeyPassword="$(sed -n 's/^keyPassword=//p' keystore.properties)" \

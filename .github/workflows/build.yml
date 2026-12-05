@@ -41,20 +41,21 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      # ── مفتاح التوقيع الثابت (يُستعاد من ذاكرة Actions في كل تشغيل) ──
-      - name: Restore signing keystore
-        uses: actions/cache@v4
-        with:
-          path: /tmp/qat-signing
-          key: qatledger-signing-${{ github.repository }}
-
       - name: Prepare signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: bash scripts/ci-signing.sh
+        run: |
+          bash scripts/ci-signing.sh
+          if command -v keytool >/dev/null && [ -f keystore.properties ]; then
+            KS="$(sed -n 's/^storeFile=//p' keystore.properties)"
+            PW="$(sed -n 's/^storePassword=//p' keystore.properties)"
+            AL="$(sed -n 's/^keyAlias=//p' keystore.properties)"
+            echo "مفتاح التوقيع المستخدم: $KS"
+            keytool -list -v -keystore "$KS" -storepass "$PW" -alias "$AL" 2>/dev/null | grep -m1 'SHA256:' || true
+          fi
 
       - name: Ensure platform 34 & build-tools
         run: |

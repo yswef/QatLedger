@@ -5,6 +5,9 @@ local.properties
 .idea/
 *.jks
 *.keystore
+# استثناء: مفتاح التوقيع الثابت المرفق (غي�� سري — تطبيق شخصي بلا توزيع على المتجر)
+!signing/qatledger-ci.p12
+!signing/keystore.properties.ci
 .DS_Store
 
 # ── أندرويد / Gradle ──
@@ -16,11 +19,15 @@ captures/
 .cxx/
 *.log
 
-# ── أسرار التوقيع (لا تُرفع أبداً) ──
+# ── أسرار التوقيع الشخصية (لا تُرفع أبداً) ──
 keystore.properties
+release.jks
 release.jks
 *.jks
 *.keystore
+# استثناء: مفتاح التوقيع الثابت المرفق (غي�� سري — تطبيق شخصي بلا توزيع على المتجر)
+!signing/qatledger-ci.p12
+!signing/keystore.properties.ci
 
 # ── إخراج Room ──
 app/schemas/

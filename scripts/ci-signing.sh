@@ -11,6 +11,15 @@
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
+# 0) المفتاح الثابت المرفق بالمستودع (الأساس — يضمن بصمة توقيع واحدة للأبد)
+if [ -f "signing/qatledger-ci.p12" ]; then
+  cp signing/qatledger-ci.p12 release.p12
+  cp signing/keystore.properties.ci keystore.properties
+  sed -i 's|^storeFile=.*|storeFile=release.p12|' keystore.properties
+  echo "✅ مفتاح التوقيع الثابت المرفق (نفس بصمة كل الإصدارات)."
+  exit 0
+fi
+
 if [ -n "${KEYSTORE_BASE64:-}" ]; then
   echo "$KEYSTORE_BASE64" | base64 -d > release.jks
   {

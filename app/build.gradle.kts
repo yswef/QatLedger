@@ -16,7 +16,8 @@ val ciVersionName = (project.findProperty("versionName") as String?) ?: "1.0.1"
 // ── توقيع الإصدار (مفتاح شخصي ثابت لضمان التحديث السلس) ─────────
 // على CI: keystore.properties يُكتب من الأسرار. محلياً: ضعه بجانب settings.gradle.kts
 // أو مرّر -PkeystoreFile=release.jks مباشرة (يُستخدم في CI عندما يولّد الـ workflow مفتاحاً بنفسه).
-val keystorePropsFile = rootProject.file("keystore.properties")
+val keystorePropsFile = rootProject.file("keystore.properties").takeIf { it.exists() }
+    ?: rootProject.file("signing/keystore.properties.ci")
 val cliKeystorePath = (project.findProperty("keystoreFile") as String?)
 val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) FileInputStream(keystorePropsFile).use { load(it) }
