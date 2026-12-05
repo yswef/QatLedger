@@ -98,9 +98,11 @@ jobs:
 
       - name: Build signed release APK
         run: |
+          VER="$(tr -d ' \r\n' < version.txt)"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
           gradle --no-daemon assembleRelease \
             -PversionCode="${{ github.run_number }}" \
-            -PversionName="1.0.${{ github.run_number }}" \
+            -PversionName="$VER" \
             -PkeystoreFile="$(sed -n 's/^storeFile=//p' keystore.properties)" \
             -PkeystorePassword="$(cat keystore.properties 2>/dev/null | sed -n 's/^storePassword=//p')" \
             -PkeyAlias="$(sed -n 's/^keyAlias=//p' keystore.properties)" \
@@ -120,10 +122,11 @@ jobs:
         id: prep
         run: |
           set -euo pipefail
+          VER="$(tr -d ' \r\n' < version.txt)"
           APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
-          cp "$APK" "QatLedger-1.0.${{ github.run_number }}.apk"
-          sha256sum "QatLedger-1.0.${{ github.run_number }}.apk" > "QatLedger-1.0.${{ github.run_number }}.apk.sha256"
-          echo "apk=QatLedger-1.0.${{ github.run_number }}.apk" >> "$GITHUB_OUTPUT"
+          cp "$APK" "QatLedger-$VER.apk"
+          sha256sum "QatLedger-$VER.apk" > "QatLedger-$VER.apk.sha256"
+          echo "apk=QatLedger-$VER.apk" >> "$GITHUB_OUTPUT"
 
       # حذف كل الإصدارات السابقة (مع وسومها) قبل النشر الجديد
       - name: Delete all previous releases and tags
@@ -144,11 +147,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" \
+          VER="$(tr -d ' \r\n' < version.txt)"
+          gh release create "v$VER" \
             "${{ steps.prep.outputs.apk }}" \
             "${{ steps.prep.outputs.apk }}.sha256" \
-            --title "QatLedger 1.0.${{ github.run_number }}" \
-            --notes "إصدار تلقائي بُني من \`${GITHUB_SHA:0:7}\`.
+            --title "QatLedger $VER" \
+            --notes "إصدار تلقائي بُني من \`${GITHUB_SHA:0:7}\` (versionCode ${{ github.run_number }}).
 
           **التثبيت:** نزّل ملف APK وافتحه على الجهاز (اسمح بالتثبيت من مصدر غير معروف مرة واحدة).
           **التحديث:** ثبّت فوق النسخة الحالية — التوقيع ثابت ولن تفقد بياناتك.
