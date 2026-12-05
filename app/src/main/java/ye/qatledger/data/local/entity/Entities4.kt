@@ -48,10 +48,10 @@ data class PartnerContributionEntity(
     val partnerId: Long,
     val kind: ContributionKind = ContributionKind.OTHER,
     val title: String,
-    val description: String? = null,
     /** القيمة بالريال — 0 يعني «غير محدَّدة القيمة» ويُعرض كذلك بصراحة */
     val value: Long = 0,
     val isValued: Boolean = false,
+    val description: String? = null,
     /** هل يزيد هذا الأصل رصيد الشريك في دفتر الحقوق؟ */
     val countsTowardCapital: Boolean = false,
     val contributionDate: Long,

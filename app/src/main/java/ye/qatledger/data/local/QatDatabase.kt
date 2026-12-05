@@ -88,7 +88,21 @@ abstract class QatDatabase : RoomDatabase() {
          * وأعمدة جديدة على daily_closures و contract_signatures.
          * لا حذف لأي بيانات موجودة.
          */
+        /**
+         * ترقية 1→2. آمنة للتشغيل المتكرر (IF NOT EXISTS) وتتخطى الأعمدة الموجودة مسبقاً،
+         * لأن قواعد v1 في الأجهزة القديمة قد تكون أُنشئت بنسخة schema مختلفة قليلاً.
+         */
         private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            private fun addColumn(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String, column: String, ddl: String) {
+                val exists = db.query("PRAGMA table_info(`$table`)").use { c ->
+                    var found = false
+                    val nameIdx = c.getColumnIndex("name")
+                    while (c.moveToNext()) if (c.getString(nameIdx) == column) { found = true; break }
+                    found
+                }
+                if (!exists) db.execSQL("ALTER TABLE `$table` ADD COLUMN $ddl")
+            }
+
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("""CREATE TABLE IF NOT EXISTS `markets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `region` TEXT, `note` TEXT, `isActive` INTEGER NOT NULL DEFAULT 1, `sortOrder` INTEGER NOT NULL DEFAULT 0, `createdAt` INTEGER NOT NULL DEFAULT 0)""")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_markets_name` ON `markets` (`name`)")
@@ -104,13 +118,14 @@ abstract class QatDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_contract_amendments_contractVersionId` ON `contract_amendments` (`contractVersionId`)")
 
                 // أعمدة جديدة على لقطات الإقفال
-                db.execSQL("ALTER TABLE `daily_closures` ADD COLUMN `marketId` INTEGER")
-                db.execSQL("ALTER TABLE `daily_closures` ADD COLUMN `marketName` TEXT")
+                addColumn(db, "daily_closures", "marketId", "`marketId` INTEGER")
+                addColumn(db, "daily_closures", "marketName", "`marketName` TEXT")
 
                 // توقيع بالرسم داخل العقد (SVG/JSON لخط الإصبع)
-                db.execSQL("ALTER TABLE `contract_signatures` ADD COLUMN `drawnSign` TEXT")
-                db.execSQL("ALTER TABLE `contract_signatures` ADD COLUMN `isLocked` INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE `draws` ADD COLUMN `drawnSign` TEXT")
+                addColumn(db, "contract_signatures", "drawnSign", "`drawnSign` TEXT")
+                addColumn(db, "contract_signatures", "isLocked", "`isLocked` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_contract_signatures_contractVersionId_partnerId` ON `contract_signatures` (`contractVersionId`, `partnerId`)")
+                addColumn(db, "draws", "drawnSign", "`drawnSign` TEXT")
             }
         }
 
