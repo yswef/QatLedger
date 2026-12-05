@@ -135,8 +135,9 @@ private fun DrawScope.drawSignStrokes(
 
 /** ترميز خطوط التوقيع إلى نص يُحفظ في القاعدة (يُعاد رسمه في PDF والتطبيق) */
 object SignatureCodec {
+    // نص عشري واحد بعد الفاصلة يكفي بصرياً (أقل من بكسل) ويقلّل حجم السلسلة
     fun encode(strokes: List<Stroke>): String = strokes.joinToString("|") { stroke ->
-        stroke.points.joinToString(";") { "${it.x.toInt()},${it.y.toInt()}" }
+        stroke.points.joinToString(";") { "%.1f,%.1f".format(it.x, it.y) }
     }
 
     fun decode(text: String?): List<Stroke> {
