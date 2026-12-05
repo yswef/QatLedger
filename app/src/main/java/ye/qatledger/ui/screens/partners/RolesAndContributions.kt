@@ -93,9 +93,11 @@ private fun RoleDialog(container: AppContainer, partnerId: Long, onDismiss: () -
         ) {
             Text("دور جديد", style = MaterialTheme.typography.titleMedium, color = t.text, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            LabeledChoices("الوظيفة", roles.take(5).map { Labels.companyRole[it] ?: it.name }, roleIndex.take(1).let { roleIndex }) {
-                roleIndex = it
-            }
+            LabeledChoices(
+                "الوظيفة",
+                roles.take(5).map { Labels.companyRole[it] ?: it.name },
+                roleIndex.coerceIn(0, 4)
+            ) { roleIndex = it }
             Spacer(Modifier.height(6.dp))
             LabeledChoices("أخرى", roles.drop(5).map { Labels.companyRole[it] ?: it.name }, (roleIndex - 5).coerceAtLeast(0)) {
                 roleIndex = it + 5
