@@ -54,8 +54,7 @@ fun ContractScreen(container: AppContainer, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var pendingPicker by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    // البنود المحفوظة مع النسخة (لا تُعاد كتابتها بعد التوقيع)
-    val generatedClauses = remember(version?.id) { versionClausesOf(version?.payloadJson) }
+
 
     val partners = people.filter { it.role == ye.qatledger.domain.model.PartnerRole.PARTNER }
 
@@ -70,6 +69,8 @@ fun ContractScreen(container: AppContainer, onBack: () -> Unit) {
     val sigs by (if (vid != null) container.contracts.observeSignatureMap(vid) else kotlinx.coroutines.flow.flowOf(emptyMap<Long, ye.qatledger.data.local.entity.ContractSignatureEntity>()))
         .collectAsStateWithLifecycle(initialValue = emptyMap())
     val version = versions.firstOrNull { it.id == vid }
+    // البنود المحفوظة مع النسخة (لا تُعاد كتابتها بعد التوقيع)
+    val generatedClauses = remember(version?.id) { versionClausesOf(version?.payloadJson) }
     val locked = sigs.isNotEmpty()
 
     // صفحة التوقيع المنفصلة (صفحة بيضاء)
